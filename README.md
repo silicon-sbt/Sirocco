@@ -18,6 +18,8 @@
 
 下载并运行 **Aegis-Setup-0.1.0.exe**（见 [Releases](https://github.com/silicon-sbt/Aegis/releases/tag/v0.1.0)）。
 
+> 想要更小的安装包：**Aegis-Setup-0.1.0-lite.exe**（约 14 MB，不含 mihomo 内核 / geodata；首次启动按「首次设置」在线下载）。
+
 - 系统：**Windows 10 / 11 x64**
 - **Npcap**：需要单独安装（抓帧 / 注入用；安装 Wireshark 时勾选 Npcap，或到 <https://npcap.com/#download> 下载）。Npcap 不随 Aegis 分发；安装器会检测并在缺失时给出提示
 - **WebView2 Runtime**：Windows 11 通常自带；若缺失，安装器会提示下载（<https://developer.microsoft.com/microsoft-edge/webview2/>）
