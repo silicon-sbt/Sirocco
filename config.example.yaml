@@ -1,0 +1,32 @@
+# Aegis 配置（由 python aegis.py init 生成，可手工调整）
+network:
+  mode: dhcp                 # dhcp = 主机零配置（PC 抢答 DHCP）；manual = 主机手填 IP/掩码/网关/DNS（不跑 DHCP 抢答）
+  interface: auto            # auto 或网卡名，如 "以太网"
+  pc_ip: auto                # 本机在局域网里的 IP（auto = 探测）
+  pc_mac: auto
+  console_mac: auto          # 主机1 的 MAC（兼容旧字段）；多主机时镜像 network.hosts[0].mac
+  console_ip: auto           # 主机1 的 IP（DHCP 模式=下发的租约 IP；manual 模式=主机手填的静态 IP，切换时会固化）
+  # 多主机列表：[{mac, ip}]；由界面「发现主机」弹窗里的 添加/取消 和主机卡片「删除」维护；
+  # 第一台镜像到 console_mac/console_ip；IP 自动从 .200–.250 分配；删光后 console_mac/console_ip 回到 auto。
+  hosts: []
+  subnet_mask: 255.255.255.0
+  gateway: auto              # 主机拿到的网关，auto = 本机 IP
+  dns: auto                  # 主机拿到的 DNS，auto = 本机 IP
+  dns_upstream: 223.5.5.5    # 中继替主机解析 DNS 时用的上游
+  lease_seconds: 300
+relay:
+  socks: 127.0.0.1:17890     # 上游 socks5；留空 = 直连中继
+  inject_mbps: 24            # 注入限速（0 = 不限）
+  mss: 1460
+mihomo:
+  binary: auto               # auto = core/mihomo.exe → tools/mihomo/bin → Clash Verge → PATH
+  profile: auto              # 本地 YAML 路径或 URL；auto = data/profile.yaml → Clash Verge 当前订阅
+  subscription: ""           # 订阅来源（URL 或本地文件）；由界面导入 / python aegis.py sub 写入
+  mixed_port: 17890
+  controller: 127.0.0.1:19090
+  group: 节点选择            # 固定出口节点所在的策略组
+  node: ""                   # 固定节点名；留空 = 跟随自动选择（会跳，主机 NAT 类型也跟着跳）
+paths:
+  logs: logs
+  run: run
+  sidecar: run/mihomo

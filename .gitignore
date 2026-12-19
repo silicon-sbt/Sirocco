@@ -1,0 +1,46 @@
+# 运行期产物
+run/
+logs/
+data/
+config.yaml
+
+# 内核与 geodata：由 python aegis.py core --install 下载，绝不入库
+core/*
+!core/README.md
+
+# 边车配置/数据里含订阅凭据，绝不入库
+tools/mihomo/config.yaml
+tools/mihomo/*.mmdb
+tools/mihomo/*.dat
+tools/mihomo/*.db
+tools/mihomo/bin/
+
+# 旧试错输出 / 临时文件
+1111/
+dist/
+scripts/spike/out/
+tools/dhcp-race/out/
+
+# 前端依赖与 Rust 构建产物
+shell/node_modules/
+shell/src-tauri/target/
+shell/src-tauri/gen/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+
+# 内部资料 / 参考图 / 开发过程文档（不随公开仓库分发；本地保留）
+/参考*.png
+/大致需求.md
+/项目纲领.md
+/docs/
+/scripts/spike/
+/QQ*.png
+/AegisBuild/

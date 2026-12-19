@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aegis · 主机加速器</title>
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+<div class="shell">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo">A</div>
+      <div class="brand-text">
+        <div class="brand-name">Aegis</div>
+        <div class="brand-sub">主机加速器</div>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <a class="nav-item active" href="#dashboard" data-page="dashboard">
+        <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
+        <span>仪表盘</span>
+      </a>
+      <a class="nav-item" href="#connect" data-page="connect">
+        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        <span>连接方式</span>
+      </a>
+      <a class="nav-item" href="#subscriptions" data-page="subscriptions">
+        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="5" rx="1"/><rect x="4" y="14" width="16" height="5" rx="1"/></svg>
+        <span>订阅</span>
+      </a>
+      <a class="nav-item" href="#traffic" data-page="traffic">
+        <svg viewBox="0 0 24 24"><path d="M4 19V9M9 19V5M14 19v-7M19 19v-4"/></svg>
+        <span>流量</span>
+      </a>
+      <a class="nav-item" href="#logs" data-page="logs">
+        <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5"/></svg>
+        <span>日志</span>
+      </a>
+      <a class="nav-item" href="#settings" data-page="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+        <span>设置</span>
+      </a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="side-stats">
+        <canvas id="side-chart"></canvas>
+        <div class="side-stat"><span class="s-arrow up">↑</span><span class="mono" id="side-up">0 B/s</span></div>
+        <div class="side-stat"><span class="s-arrow down">↓</span><span class="mono" id="side-down">0 B/s</span></div>
+        <div class="side-stat"><span class="s-mem">◈</span><span class="mono" id="side-mem">0 MB</span></div>
+      </div>
+      <button class="ghost-btn" id="theme-toggle">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
+        <span id="theme-label">切换外观</span>
+      </button>
+      <div class="ver">v0.1.0 · GPL-3.0</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <h1 id="page-title">仪表盘</h1>
+      <div class="status-pill" id="status-pill">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">读取中</span>
+        <span class="sep"></span>
+        <span id="status-timer">--:--</span>
+      </div>
+    </header>
+
+    <div class="notice conflict" id="net-conflict" hidden></div>
+
+    <section class="page active" id="page-dashboard">
+      <div class="actionbar top-actions">
+        <button class="btn btn-danger-outline" id="btn-quit">退出程序</button>
+        <div class="spacer"></div>
+        <button class="btn btn-outline" id="btn-stop">停止运行</button>
+        <button class="btn btn-primary" id="btn-start">启动任务</button>
+      </div>
+
+      <div class="panel onboarding" id="onboarding" hidden>
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-icon">
+              <svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.3L20 9l-4 3.7L17.3 19 12 15.9 6.7 19 8 12.7 4 9l5.8-.7z"/></svg>
+            </span>
+            首次设置
+            <span class="badge" id="setup-progress">0 / 4</span>
+          </div>
+          <div class="row">
+            <button class="btn btn-outline btn-sm" id="btn-setup-refresh">刷新状态</button>
+            <button class="btn btn-outline btn-sm" id="btn-setup-close" hidden>收起</button>
+          </div>
+        </div>
+        <p class="hint" style="margin-top:0">按顺序完成下面几步，主机连上同一个 WiFi 就能零配置加速；完成后本面板会自动收起。</p>
+        <div class="warnbox" id="setup-warn" hidden></div>
+
+        <div class="steps">
+          <div class="step" id="step-adapter">
+            <div class="step-head">
+              <span class="step-no">1</span><span class="step-title">选择网卡</span>
+              <span class="step-state" id="step-adapter-state">—</span>
+            </div>
+            <div class="step-body">
+              <select id="setup-iface"></select>
+              <div class="step-note" id="setup-iface-note">—</div>
+            </div>
+          </div>
+
+          <div class="step" id="step-console">
+            <div class="step-head">
+              <span class="step-no">2</span><span class="step-title">发现主机</span>
+              <span class="step-state" id="step-console-state">—</span>
+            </div>
+            <div class="step-body">
+              <div class="row">
+                <button class="btn btn-outline btn-sm" id="btn-discover">发现主机</button>
+                <span class="step-note" id="discover-status">扫描局域网里的游戏主机，并监听它重连 WiFi 时的 DHCP 请求。</span>
+              </div>
+              <div class="discover-list" id="discover-list"></div>
+            </div>
+          </div>
+
+          <div class="step" id="step-subscription">
+            <div class="step-head">
+              <span class="step-no">3</span><span class="step-title">导入订阅</span>
+              <span class="step-state" id="step-sub-state">—</span>
+            </div>
+            <div class="step-body">
+              <div class="row">
+                <input id="setup-sub-url" type="text" placeholder="https://… 订阅链接（Clash YAML）" autocomplete="off" spellcheck="false" />
+                <button class="btn btn-outline btn-sm" id="btn-import-sub">导入</button>
+              </div>
+              <details id="sub-more">
+                <summary>没有订阅链接？粘贴 Clash YAML 或从 Clash Verge 导入</summary>
+                <textarea id="setup-sub-text" placeholder="把 Clash 订阅 YAML 内容粘贴到这里……"></textarea>
+                <div class="row" style="margin-top:8px">
+                  <button class="btn btn-outline btn-sm" id="btn-import-text">导入粘贴内容</button>
+                  <button class="btn btn-outline btn-sm" id="btn-import-verge" hidden>从 Clash Verge 当前订阅导入</button>
+                </div>
+              </details>
+              <div class="step-note" id="setup-sub-note">—</div>
+            </div>
+          </div>
+
+          <div class="step" id="step-core">
+            <div class="step-head">
+              <span class="step-no">4</span><span class="step-title">内核与依赖</span>
+              <span class="step-state" id="step-core-state">—</span>
+            </div>
+            <div class="step-body">
+              <div class="row">
+                <button class="btn btn-outline btn-sm" id="btn-install-core" hidden>一键下载内核</button>
+                <span class="step-note" id="setup-core-note">—</span>
+              </div>
+              <div class="step-note" id="setup-npcap-note" hidden></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cards">
+        <div class="card card-hero">
+          <div class="card-label">运行状态</div>
+          <div class="card-value" id="hero-state">读取中</div>
+          <div class="card-sub" id="hero-sub">mihomo · 中继 · DHCP</div>
+        </div>
+        <div class="card">
+          <div class="card-label">主机</div>
+          <div class="card-value" id="card-console">—</div>
+          <div class="card-sub" id="card-console-sub">未连接</div>
+        </div>
+        <div class="card">
+          <div class="card-label">出口节点</div>
+          <div class="card-value" id="card-node">—</div>
+          <div class="card-sub" id="card-node-sub">—</div>
+        </div>
+        <div class="card">
+          <div class="card-label">实时速度</div>
+          <div class="card-value mono" id="card-speed">↓ 0 B/s</div>
+          <div class="card-sub mono" id="card-speed-up">↑ 0 B/s</div>
+        </div>
+      </div>
+
+      <div class="panel node-panel" id="node-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-icon">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16"/></svg>
+            </span>
+            出口节点 &amp; NAT
+          </div>
+          <div class="muted" id="node-group-label">节点选择</div>
+        </div>
+        <p class="hint" style="margin-top:0">主机的 NAT 类型由出口节点协议决定：<b>hysteria2</b>（UDP 全锥）→ NAT A/B，能改善联机；vmess / anytls 把 UDP 塞进 TCP 隧道 → 通常 NAT F。建议固定在 hysteria2 节点。「测 NAT」经当前出口向多个 STUN 服务器做 UDP 探测：映射稳定 → 全锥（预计 A/B）；无响应 → UDP 不通（预计 F）。近似结果，主机评级以 Switch 连接测试为准。每次切换节点 / 进入页面 / 启动任务都会自动重测。</p>
+        <div class="notice" id="node-offline" hidden>
+          <span id="node-offline-text">加速任务未启动：下拉框里是本地订阅的节点，选好后再启动即可。</span>
+          <button class="btn btn-outline btn-sm" id="btn-node-start">启动任务</button>
+        </div>
+        <div class="node-picker">
+          <label>出口节点</label>
+          <div class="picker" id="node-picker">
+            <button type="button" class="picker-btn" id="node-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="picker-current" id="node-picker-label">—</span>
+              <span class="picker-caret"></span>
+            </button>
+            <div class="picker-menu" id="node-picker-menu" role="listbox" hidden></div>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btn-nat-test">测 NAT</button>
+        </div>
+        <div class="node-meta" id="node-meta">—</div>
+        <div class="nat-result" id="nat-result" hidden></div>
+      </div>
+
+      <div class="panel traffic-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-icon">
+              <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 3-5 4 4"/></svg>
+            </span>
+            流量统计
+          </div>
+          <div class="legend">
+            <span class="lg lg-up">上传</span>
+            <span class="lg lg-down">下载</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="traffic-chart"></canvas>
+          <div class="chart-y" id="chart-y"></div>
+        </div>
+        <div class="chart-foot">
+          <span id="chart-window">最近 60 秒</span>
+          <span id="chart-meta">—</span>
+        </div>
+
+        <div class="tiles">
+          <div class="tile"><div class="tile-label">上传速度</div><div class="tile-value mono" id="tile-up">0 B/s</div></div>
+          <div class="tile"><div class="tile-label">下载速度</div><div class="tile-value mono" id="tile-down">0 B/s</div></div>
+          <div class="tile"><div class="tile-label">活跃连接</div><div class="tile-value mono" id="tile-conns">0</div></div>
+          <div class="tile"><div class="tile-label">上传量</div><div class="tile-value mono" id="tile-up-total">0 B</div></div>
+          <div class="tile"><div class="tile-label">下载量</div><div class="tile-value mono" id="tile-down-total">0 B</div></div>
+          <div class="tile"><div class="tile-label">内核占用</div><div class="tile-value mono" id="tile-mem">0 MB</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-connect">
+      <div class="panel connect-panel" id="connect-panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span class="panel-icon">
+              <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+            </span>
+            连接方式
+            <span class="badge" id="connect-mode-badge">自动 DHCP</span>
+          </div>
+          <div class="muted" id="connect-summary">DHCP 自动下发 → PC 网关</div>
+        </div>
+        <div class="mode-picker">
+          <label>主机怎么连</label>
+          <div class="picker mode-picker-box" id="mode-picker">
+            <button type="button" class="picker-btn" id="mode-picker-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="picker-current" id="mode-picker-label">—</span>
+              <span class="picker-caret"></span>
+            </button>
+            <div class="picker-menu" id="mode-picker-menu" role="listbox" hidden></div>
+          </div>
+        </div>
+        <div class="mode-view" id="mode-dhcp">
+          <div class="mini-cards">
+            <div class="mini-card">
+              <div class="mini-title">自动分配（DHCP 抢答）</div>
+              <table class="kv compact">
+                <tr><th>主机 MAC</th><td class="mono" id="d-mac">—</td></tr>
+                <tr><th>分给主机的 IP</th><td class="mono" id="d-ip">—</td></tr>
+                <tr><th>网关 / DNS</th><td class="mono" id="d-gw">—</td></tr>
+                <tr><th>DHCP 租约</th><td id="d-lease">—</td></tr>
+              </table>
+              <p class="hint">主机开机连上同一个 WiFi 即可：PC 抢先应答 DHCP，把网关与 DNS 都指向自己（<span class="mono" id="d-pcip">—</span>）。不需要在主机上改任何设置。</p>
+            </div>
+            <div class="mini-card">
+              <div class="mini-title">行为说明</div>
+              <p class="hint" style="margin-top:0">· 启动时 PC 抢在路由器前回 OFFER，主机续租也由 PC 应答；<br>
+                · 停止后主机最多保留租约 <span id="d-lease2">—</span>，到期自动回到路由器配置，或重连 WiFi 立即恢复；<br>
+                · 主机只连 WiFi、不改 IP：网关 / DNS 都由 DHCP 下发。</p>
+            </div>
+          </div>
+        </div>
+        <div class="mode-view" id="mode-manual" hidden>
+          <div class="mini-cards">
+            <div class="mini-card">
+              <div class="mini-title">在主机上填写（照抄这 4 行）</div>
+              <table class="kv compact">
+                <tr><th>IP 地址</th><td><input id="m-console-ip" type="text" spellcheck="false" autocomplete="off" /></td></tr>
+                <tr><th>子网掩码</th><td><input id="m-subnet-mask" type="text" spellcheck="false" autocomplete="off" /></td></tr>
+                <tr><th>网关</th><td class="mono" id="m-gateway">—</td></tr>
+                <tr><th>DNS</th><td class="mono" id="m-dns">—</td></tr>
+              </table>
+              <div class="m-extra-hosts" id="m-extra-hosts" hidden></div>
+              <div class="row" style="margin-top:8px">
+                <button class="btn btn-outline btn-sm" id="btn-save-manual">保存并重启</button>
+              </div>
+              <p class="hint">Switch：系统设置 → 互联网 → 互联网设置 → 选 WiFi → 更改设置 → IP 地址设置 → 手动；PS5 / Xbox 选「手动 / 静态 IP」同理。网关和 DNS 都填 PC 的 IP。</p>
+            </div>
+            <div class="mini-card">
+              <div class="mini-title">PC 侧（默认即可用）</div>
+              <table class="kv compact">
+                <tr><th>本机 IP</th><td class="mono" id="m-pcip">—</td></tr>
+                <tr><th>已保存主机 IP</th><td class="mono" id="m-cip-note">—</td></tr>
+              </table>
+              <p class="hint" style="margin-top:8px"><span class="badge udp">默认可用</span> 新手什么都不用改：本机 IP 自动识别、主机 IP 自动挑空闲、DNS 上游默认 223.5.5.5 直接可用。只需把左边 4 行照抄到主机。改过 IP / 掩码 / DNS 上游后再点左边「保存并重启」。</p>
+              <details class="adv">
+                <summary>高级：修改 DNS 上游（一般不用改）</summary>
+                <div class="row" style="margin-top:8px">
+                  <input id="m-dns-upstream" type="text" spellcheck="false" autocomplete="off" />
+                </div>
+                <p class="hint">主机把 DNS 请求发给 PC，PC 用这里填的上游解析；默认 223.5.5.5。</p>
+              </details>
+            </div>
+          </div>
+        </div>
+        <div class="mini-card discover-card" id="host-card">
+          <div class="mini-head">
+            <div class="mini-title">主机</div>
+            <button class="btn btn-outline btn-sm" id="btn-discover-dash">发现主机</button>
+          </div>
+          <div class="host-list" id="host-list"></div>
+          <div class="host-meta-row">
+            <span class="node-meta" id="dash-console-meta">—</span>
+            <span class="host-scan-meta" id="host-scan-meta"></span>
+          </div>
+          <p class="hint" id="dash-discover-hint">—</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-subscriptions">
+      <div class="panel sub-panel">
+        <div class="sub-toolbar">
+          <input id="sub-url" class="sub-url-input" type="text" placeholder="订阅文件链接" autocomplete="off" spellcheck="false" />
+          <button class="btn btn-outline" id="btn-sub-import">导入</button>
+          <button class="btn btn-primary" id="btn-sub-new">新建</button>
+        </div>
+        <div class="sub-hint-row">
+          <span class="hint" style="margin:0">点卡片切换当前订阅；↻ 刷新；订阅缓存保存在本地（节点凭据不入库）。</span>
+          <button class="link-btn" id="btn-sub-verge">从 Clash Verge 导入全部</button>
+        </div>
+        <div class="sub-grid" id="sub-grid"></div>
+        <div class="sub-empty" id="sub-empty" hidden>
+          <div class="sub-empty-title">还没有订阅</div>
+          <p class="hint">粘贴 Clash 订阅链接点「导入」，或点「新建」支持订阅链接 / 本地 YAML / 粘贴 YAML；也可以点右上角「从 Clash Verge 导入全部」。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-traffic">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">流量详情</div></div>
+        <table class="kv">
+          <tr><th>本次上传</th><td class="mono" id="t-up">0 B</td></tr>
+          <tr><th>本次下载</th><td class="mono" id="t-down">0 B</td></tr>
+          <tr><th>活跃连接</th><td class="mono" id="t-conns">0</td></tr>
+          <tr><th>mihomo 内存占用</th><td class="mono" id="t-mem">0 MB</td></tr>
+        </table>
+        <p class="hint">数据来自 mihomo 的 /traffic 采样（每秒一次）+ /connections。中继侧的抓包与重传统计见「日志」。</p>
+      </div>
+    </section>
+
+    <section class="page" id="page-logs">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">运行日志</div>
+          <div class="tabs" id="log-tabs">
+            <button class="tab active" data-log="relay">中继</button>
+            <button class="tab" data-log="dhcp">DHCP</button>
+            <button class="tab" data-log="mihomo">mihomo</button>
+          </div>
+        </div>
+        <pre class="logbox" id="logbox">读取中…</pre>
+      </div>
+    </section>
+
+    <section class="page" id="page-settings">
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">运行参数</div></div>
+        <div class="field">
+          <label for="inject-mbps">注入限速（Mbps，0 = 不限）</label>
+          <input type="number" id="inject-mbps" min="0" max="100" step="1" />
+          <button class="btn btn-outline" id="btn-save-speed">保存并重启</button>
+        </div>
+        <table class="kv">
+          <tr><th>网卡</th><td id="s-iface">—</td></tr>
+          <tr><th>连接方式</th><td id="s-mode">—</td></tr>
+          <tr><th>本机 IP</th><td class="mono" id="s-pcip">—</td></tr>
+          <tr><th>主机 IP</th><td class="mono" id="s-cip">—</td></tr>
+          <tr><th>DNS 上游</th><td class="mono" id="s-dns">—</td></tr>
+          <tr><th>socks 入口</th><td class="mono" id="s-socks">—</td></tr>
+          <tr><th>mihomo 控制口</th><td class="mono" id="s-ctrl">—</td></tr>
+        </table>
+        <p class="hint">配置文件：config.yaml（订阅与凭据不入库）。命令行等价操作：<code>python aegis.py start|stop|status|node</code></p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn btn-outline btn-sm" id="btn-show-setup">重新运行首次设置</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">订阅与内核</div></div>
+        <table class="kv">
+          <tr><th>当前订阅</th><td id="s-profile">—</td></tr>
+          <tr><th>订阅缓存</th><td id="s-sub">—</td></tr>
+          <tr><th>mihomo 内核</th><td id="s-core">—</td></tr>
+          <tr><th>geodata</th><td id="s-geodata">—</td></tr>
+          <tr><th>Npcap</th><td id="s-npcap">—</td></tr>
+        </table>
+        <p class="hint">更换订阅：上面的「首次设置」第 3 步，或命令行 <code>python aegis.py sub &lt;url|本地yaml&gt;</code>。内核可运行 <code>python aegis.py core --install</code> 下载到 core/。</p>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><div class="panel-title">系统信息</div></div>
+        <table class="kv">
+          <tr><th>系统</th><td id="s-os">—</td></tr>
+          <tr><th>Python</th><td id="s-python">—</td></tr>
+          <tr><th>网卡速率</th><td id="s-speed">—</td></tr>
+          <tr><th>mihomo 版本</th><td id="s-corever">—</td></tr>
+          <tr><th>Npcap</th><td id="s-npcap2">—</td></tr>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="ctx-menu" id="sub-ctx" hidden></div>
+
+<div class="modal-mask" id="qr-modal" hidden>
+  <div class="modal qr-modal">
+    <div class="modal-head">
+      <div class="modal-title">分享二维码</div>
+      <button class="icon-btn" id="qr-modal-close" title="关闭">×</button>
+    </div>
+    <div class="qr-name" id="qr-name">—</div>
+    <div class="qr-box" id="qr-box"></div>
+    <div class="qr-link-row"><span class="mono" id="qr-host">—</span><button class="link-btn" id="btn-qr-copy">复制订阅链接</button></div>
+    <p class="hint" style="text-align:center">手机扫码即可导入这份订阅。链接里含订阅 token，别外传。</p>
+  </div>
+</div>
+
+<div class="modal-mask" id="info-modal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">编辑信息</div>
+      <button class="icon-btn" id="info-modal-close" title="关闭">×</button>
+    </div>
+    <div class="form-row">
+      <label for="info-name">名称</label>
+      <input id="info-name" type="text" maxlength="60" autocomplete="off" />
+    </div>
+    <div class="form-row">
+      <label for="info-home">首页地址（右键「首页」打开的网址，可留空）</label>
+      <input id="info-home" type="text" placeholder="https://…" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="modal-err" id="info-err" hidden></div>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" id="btn-info-cancel">取消</button>
+      <button class="btn btn-primary btn-sm" id="btn-info-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="file-modal" hidden>
+  <div class="modal file-modal">
+    <div class="modal-head">
+      <div class="modal-title" id="file-modal-title">编辑文件</div>
+      <button class="icon-btn" id="file-modal-close" title="关闭">×</button>
+    </div>
+    <p class="hint" id="file-modal-hint" style="margin:0 0 8px">—</p>
+    <textarea id="file-text" class="file-editor" spellcheck="false" autocomplete="off"></textarea>
+    <div class="modal-err" id="file-err" hidden></div>
+    <div class="modal-foot">
+      <span class="hint" id="file-meta" style="margin:0">—</span>
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" id="btn-file-cancel">取消</button>
+      <button class="btn btn-primary btn-sm" id="btn-file-save">保存并生效</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="scan-modal" hidden>
+  <div class="modal scan-modal">
+    <div class="modal-head">
+      <div class="modal-title">扫描主机</div>
+      <button class="icon-btn" id="scan-modal-close" title="关闭">×</button>
+    </div>
+    <div class="scan-status" id="scan-status">准备扫描…</div>
+    <div class="scan-table">
+      <div class="scan-thead"><span>当前ip</span><span>MAC</span><span></span></div>
+      <div class="scan-body" id="scan-body"></div>
+    </div>
+    <p class="hint" id="scan-hint">扫描当前局域网内的所有设备（ARP 约 2 秒 + ARP 缓存；DHCP 模式再被动监听 10 秒，期间重连 WiFi 的主机也会出现）。点「添加」把设备加入主机列表，已添加的按钮变成「取消」，再点一下移出；路由器 / 本机不可添加。每台主机会自动分配一个 .200–.250 的 IP（扫描到的当前 IP 在保留段且空闲时沿用），主机卡片里可以删除。设备若还拿着路由器旧 IP（如手机 .102）：请在手机 WiFi 设置里「忘记此网络」再重连——清掉旧租约后手机会重新 DISCOVER，Aegis 的 OFFER 比路由器快，能拿到分配的 .200–.250；只关开 WiFi 不够：手机会先请求旧 IP，路由器 ACK 比我们的 NAK 快约 0.5ms。</p>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" id="btn-scan-again">重新扫描</button>
+      <button class="btn btn-primary btn-sm" id="btn-scan-done">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="del-modal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">删除订阅</div>
+      <button class="icon-btn" id="del-modal-close" title="关闭">×</button>
+    </div>
+    <p class="del-text">确定删除订阅 <b id="del-name">—</b> 吗？</p>
+    <p class="hint" style="margin-top:6px">只删除本程序里的卡片和本地缓存，不会动 Clash Verge；如果它是当前订阅，会自动切换到下一张卡片。</p>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" id="btn-del-cancel">取消</button>
+      <button class="btn btn-danger btn-sm" id="btn-del-confirm">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="sub-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
+    <div class="modal-head">
+      <div class="modal-title" id="sub-modal-title">新建订阅</div>
+      <button class="icon-btn" id="sub-modal-close" title="关闭">×</button>
+    </div>
+    <div class="form-row">
+      <label for="sub-form-name">名称（可选）</label>
+      <input id="sub-form-name" type="text" placeholder="留空则用订阅里的名称 / 域名" autocomplete="off" />
+    </div>
+    <div class="form-row">
+      <label for="sub-form-url">订阅链接</label>
+      <input id="sub-form-url" type="text" placeholder="https://…" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="form-row">
+      <label for="sub-form-file">本地 YAML 路径（三选一）</label>
+      <input id="sub-form-file" type="text" placeholder="C:\path\to\profile.yaml" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="form-row">
+      <label for="sub-form-content">或粘贴 Clash YAML</label>
+      <textarea id="sub-form-content" placeholder="proxies: …"></textarea>
+    </div>
+    <div class="modal-err" id="sub-form-err" hidden></div>
+    <div class="modal-foot">
+      <button class="btn btn-outline btn-sm" id="btn-sub-form-verge">从 Clash Verge 导入全部</button>
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" id="btn-sub-cancel">取消</button>
+      <button class="btn btn-primary btn-sm" id="btn-sub-add">添加</button>
+    </div>
+  </div>
+</div>
+
+<script src="qrcode.js"></script>
+<script src="app.js"></script>
+<script type="module">
+  // corner-shape 兜底：WebView2 131 等没有原生 squircle 时用 hyperellipse（MIT）还原连续曲率圆角
+  import { registerHyperellipse } from "./vendor/hyperellipse.js";
+  window.__cornerPolyfill = registerHyperellipse({ pendingRadiusScale: 1 });
+</script>
+</body>
+</html>
