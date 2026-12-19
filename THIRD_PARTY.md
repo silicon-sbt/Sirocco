@@ -1,6 +1,6 @@
 # 第三方组件与许可
 
-Aegis 主机加速器整体以 **GNU General Public License v3.0** 发布，完整条款见 [LICENSE](LICENSE)。本文件列出项目使用或交互的第三方组件及其许可；随仓库分发的第三方文件保留原版权与许可声明。
+Aegis 主机加速器整体以 **GNU General Public License v3.0** 发布，完整条款见 [LICENSE](LICENSE)。本文件列出项目使用或交互的第三方组件及其许可；随仓库分发的第三方文件保留原版权与许可声明。依赖版本、打包位置与构建工具见 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)，系统架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 | 组件 | 用途 | 许可证 | 分发方式 |
 | --- | --- | --- | --- |

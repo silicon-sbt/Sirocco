@@ -1,7 +1,16 @@
 # Aegis · 主机加速器
 
 [![CI](https://github.com/silicon-sbt/Aegis/actions/workflows/ci.yml/badge.svg)](https://github.com/silicon-sbt/Aegis/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/silicon-sbt/Aegis?label=release&color=2ea043)](https://github.com/silicon-sbt/Aegis/releases)
+[![Downloads](https://img.shields.io/github/downloads/silicon-sbt/Aegis/total?label=downloads&color=2ea043)](https://github.com/silicon-sbt/Aegis/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078d6?logo=windows&logoColor=white)](https://github.com/silicon-sbt/Aegis/releases)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)](https://tauri.app)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab?logo=python&logoColor=white)](https://www.python.org/)
+[![mihomo](https://img.shields.io/badge/core-mihomo-6d4aff)](https://github.com/MetaCubeX/mihomo)
+[![Stars](https://img.shields.io/github/stars/silicon-sbt/Aegis?style=flat&logo=github)](https://github.com/silicon-sbt/Aegis/stargazers)
+[![Issues](https://img.shields.io/github/issues/silicon-sbt/Aegis)](https://github.com/silicon-sbt/Aegis/issues)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/silicon-sbt/Aegis/pulls)
 
 让 **Switch / PS5 / Xbox** 通过 PC 上的代理上网，**主机侧零配置**：不用改主机网络设置、不用装证书、不用开热点；主机连上同一个 WiFi，流量就自动经过 PC 上的 mihomo。
 
@@ -74,12 +83,23 @@
 
 安装 [Npcap](https://npcap.com/#download)（不需要勾 WinPcap 兼容模式）；安装后重新打开 Aegis。发现主机时请确认 PC 与主机在同一网段、主机亮屏并已连接 WiFi。
 
-## 工作原理（简述）
+## 架构与依赖
 
-- **DHCP 抢答**：PC 抢在路由器前回 OFFER / ACK，把主机 IP、网关、DNS 全部指向 PC；不改路由器、不改主机。
-- **Npcap 二层中继**：PC 在用户态抓取主机的以太网帧并注入回包，TCP/UDP 转成 SOCKS5 给本机 mihomo；全程不依赖系统 IP 转发或驱动，因此不需要管理员权限，也不影响 PC 自己的网络。
-- **mihomo 边车**：读取 Clash 订阅与规则；固定出口节点；只做透明转发（关闭内置 DNS、sniffer 不改目标）；DNS 经节点侧解析，避免污染。
-- **冲突检测**：只把 TUN / fake-ip DNS 当作硬冲突；系统代理不影响 Aegis，可与 Clash Verge 共存（仅需关闭 TUN）。
+主机零配置的链路：
+
+```
+主机 ──DHCP 抢答──▶ 拿到 PC 的 IP / 网关 / DNS（.200–.250）
+主机 ──Npcap 二层帧──▶ 中继（TCP/UDP → SOCKS5；DNS → 节点侧干净解析）
+                          └──▶ mihomo 边车 ──▶ 订阅节点 ──▶ Internet
+PC 自身流量不经过 Aegis；控制台 / Tauri 壳只负责编排、订阅、节点与状态展示
+```
+
+- **完整架构**（拓扑图、数据面、端口、组件职责、冲突检测、实测数据、设计取舍）：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **依赖与版本**（内置运行时、mihomo / geodata、Npcap / WebView2、构建工具、许可）：[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)
+- **技术栈**：Python 3.12（内置）+ scapy / PyYAML · mihomo（Go sidecar）· Npcap 用户态二层 · Tauri 2（Rust）· 原生 HTML/CSS/JS（无前端构建链）
+- **实测**（Windows 10 22H2、单有线网卡、家用路由器、Switch Lite）：主机零配置，NAT **A**，下载 / 上传约 **14.4 / 4.5 Mbps**；310 个单元测试
+
+> 一句话：**DHCP 抢答 + Npcap 二层中继 + mihomo 边车** 全用户态；不改系统网络、不装驱动、不需要管理员权限；只把 TUN / fake-ip DNS 当作硬冲突（Clash Verge 可继续开、系统代理可保留，只需关 TUN）。
 
 ## 从源码运行 / 构建
 
@@ -116,6 +136,12 @@ python scripts/build_release.py         # 组装自包含运行时的便携包 +
 - `scapy` 为 GPL-2.0-only，与本项目 GPL-3.0 的组合作品兼容性存在争议；后续计划把抓包 / 发包边界隔离或替换实现，详见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 - 托盘 / 开机自启、sing-box / Xray 适配层、热点拓扑、自动更新尚未实现。
 
+## 贡献 / 反馈
+
+- Bug / 功能建议：[Issues](https://github.com/silicon-sbt/Aegis/issues)
+- PR 欢迎；改动前建议先开 issue 对齐，提交前跑 §python -m unittest discover -s tests§，架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- 仓库：<https://github.com/silicon-sbt/Aegis> · 发布包：[Releases](https://github.com/silicon-sbt/Aegis/releases)
+
 ## 许可证
 
-本项目以 **GPL-3.0** 发布，全文见 [LICENSE](LICENSE)；第三方组件与许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+本项目以 **GPL-3.0** 发布，全文见 [LICENSE](LICENSE)；第三方组件与许可见 [THIRD_PARTY.md](THIRD_PARTY.md)；依赖版本见 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)。
