@@ -103,8 +103,10 @@ PC 自身流量不经过 Aegis；控制台 / Tauri 壳只负责编排、订阅�
 
 - 用户态通过 Npcap 抓取主机发往 PC 的以太网帧并注入回包；**不改 IP 转发、不建虚拟网卡、不装驱动**。
 - 仅处理已添加主机的流量；按真实源 IP 学习 MAC（多主机时回包发回真正发包的主机）；对主机的 ARP 请求代为应答（网关 / DNS 是 PC）。
-- 以太网 padding 按 `ip.len` 截断；注入帧按 MSS ≈ 1380 分段，避免超过主机网卡 MTU 被静默丢弃。
-- TCP / UDP 流经本机 SOCKS5（mihomo）转发；注入方向用令牌桶平滑（突发 ≤ 16 KB），适配主机 WiFi 省电模式的小缓冲，避免拥塞窗口被腰斩。
+- 以太网 padding 按 `ip.len` 截断；注入帧按 MSS = 1460 分段，避免超过主机网卡 MTU 被静默丢弃。
+- **热路径是纯字节解析 / 构帧**（`tools/datapath/fastwire.py`，stdlib `struct`）：每包解析 ~5 µs、构帧 ~10 µs；旧版用 scapy 的 Packet 对象是 ~0.11 ms / ~0.42 ms，在 ~1,400 包/秒时单核就打满（16 Mbps 时 relay CPU 96% → 实测天花板 13.8 Mbps）。scapy 只剩 L2 socket（Npcap）与少见的 IP 分片在用。
+- TCP / UDP 流经本机 SOCKS5（mihomo）转发；注入方向用令牌桶平滑（突发 ≤ 16 KB），适配主机 WiFi 省电模式的小缓冲，避免拥塞窗口被腰斩。令牌桶速率 = `relay.inject_mbps`（默认 24 Mbps）；它是**固定上限**，实测 24–26 干净、28 开始丢包。
+- **通告接收窗口 65535**（原 scapy 默认 8192）——主机上传方向不再被 8 KB 窗口卡死：上传 4.5 → 11–18 Mbps。`MIN_RTO` 按 RFC 6298 取 1.0 s（0.3 s 会被 WiFi 延迟 ACK 误判成丢包、引发假重传风暴）。
 - **DNS**：中继拦截主机发往 PC:53 的查询，经 mihomo SOCKS 到节点侧做 TCP DNS（如 `1.1.1.1:53`，失败回退 `8.8.8.8`），按 TTL 缓存；AAAA 回 NODATA 强制 IPv4；避免国内 DNS 污染导致「出口 IP 对但部分站点打不开」。
 - DHCP（UDP 67/68）不进入中继的 SOCKS 流。
 
@@ -148,12 +150,14 @@ PC 自身流量不经过 Aegis；控制台 / Tauri 壳只负责编排、订阅�
 | 项目 | 结果 |
 | --- | --- |
 | 主机侧配置 | 零配置（自动 DHCP）；手动 IP 模式也可用 |
-| Switch Lite 加速 | 公网出口变为节点所在地；NAT 类型 **A**；下载 / 上传约 **14.4 / 4.5 Mbps** |
+| Switch Lite 加速 | 公网出口变为节点所在地；NAT 类型 **A**；下载 / 上传 **24.5 / 18.0 Mbps**（注入限速 26；24 档 23.3 / 11.3） |
+| 中继热路径（假主机基准） | 旧 scapy 版 **13.8 Mbps @ 1.02 核**（限速 24/120/不限都一样）→ fastwire 版 **23.7 Mbps @ 0.12 核**（24 档限速打满）、**83.6 Mbps @ 0.87 核**（120 档，100 Mbps 网卡） |
+| 2.4GHz WiFi 上限 | 注入 24 / 26 Mbps：下载 23.3 / 24.5 Mbps，**rexmit = 0**；28 Mbps：rexmit 128、17.8 Mbps → 实测上限 ≈ 25 Mbps（Switch Lite 仅 2.4GHz WiFi；节点到测速源 75 Mbps） |
 | DHCP 抢答 | 用户态应答约 **0.08 ms**；路由器 DHCP 应答约 18–334 ms；DISCOVER 时 Aegis OFFER 约 0.6 ms、路由器约 1.8 ms |
 | 旧租约迁移 | 路由器 ACK 常快于 NAK；推荐「忘记此网络」触发 DISCOVER（实测 OFFER → ACK 成功拿到 .200） |
 | 多主机 | Switch + 手机同时在线；增删主机只重启中继 / DHCP，mihomo PID 不变 |
 | 手动 IP | 主机手填 4 行即可；只起 mihomo + relay |
-| 单元测试 | **310** 个（Windows / Python 3.12；GitHub Actions） |
+| 单元测试 | **321** 个（Windows / Python 3.12；GitHub Actions） |
 | 安装包 | 完整 36.4 MB / lite 14.1 MB / 便携 zip 51.6 MB；内置 Python 运行时，无需系统 Python |
 
 ## 7. 目录结构

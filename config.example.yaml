@@ -16,7 +16,7 @@ network:
   lease_seconds: 300
 relay:
   socks: 127.0.0.1:17890     # 上游 socks5；留空 = 直连中继
-  inject_mbps: 24            # 注入限速（0 = 不限）
+  inject_mbps: 24            # 注入限速（Mbps，0 = 不限）
   mss: 1460
 mihomo:
   binary: auto               # auto = core/mihomo.exe → tools/mihomo/bin → Clash Verge → PATH

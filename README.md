@@ -96,8 +96,8 @@ PC 自身流量不经过 Aegis；控制台 / Tauri 壳只负责编排、订阅�
 
 - **完整架构**（拓扑图、数据面、端口、组件职责、冲突检测、实测数据、设计取舍）：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **依赖与版本**（内置运行时、mihomo / geodata、Npcap / WebView2、构建工具、许可）：[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)
-- **技术栈**：Python 3.12（内置）+ scapy / PyYAML · mihomo（Go sidecar）· Npcap 用户态二层 · Tauri 2（Rust）· 原生 HTML/CSS/JS（无前端构建链）
-- **实测**（Windows 10 22H2、单有线网卡、家用路由器、Switch Lite）：主机零配置，NAT **A**，下载 / 上传约 **14.4 / 4.5 Mbps**；310 个单元测试
+- **技术栈**：Python 3.12（内置）+ fastwire（数据面纯字节） / scapy / PyYAML · mihomo（Go sidecar）· Npcap 用户态二层 · Tauri 2（Rust）· 原生 HTML/CSS/JS（无前端构建链）
+- **实测**（Windows 10 22H2、单有线网卡、家用路由器、Switch Lite）：主机零配置，NAT **A**，下载 / 上传约 **24.5 / 18.0 Mbps**（2.4GHz WiFi 上限附近；注入限速 26，24 档 23.3 / 11.3）；321 个单元测试
 
 > 一句话：**DHCP 抢答 + Npcap 二层中继 + mihomo 边车** 全用户态；不改系统网络、不装驱动、不需要管理员权限；只把 TUN / fake-ip DNS 当作硬冲突（Clash Verge 可继续开、系统代理可保留，只需关 TUN）。
 
@@ -119,7 +119,7 @@ cd shell; npx tauri build --no-bundle; cd ..   # 产出 shell/src-tauri/target/r
 python scripts/build_release.py         # 组装自包含运行时的便携包 + Inno Setup 安装包（见脚本 --help）
 ```
 
-测试：`python -m unittest discover -s tests`（Windows，310 个单元测试；CI 在 windows-latest / Python 3.12 上跑）。
+测试：`python -m unittest discover -s tests`（Windows，321 个单元测试；CI 在 windows-latest / Python 3.12 上跑）。
 
 ### 内核与依赖
 
@@ -133,6 +133,7 @@ python scripts/build_release.py         # 组装自包含运行时的便携包 +
 - 需要 Npcap；安装器会提示但不捆绑（许可原因）。
 - 其他代理软件的 **TUN** 与 Aegis 互斥（只能关 TUN，或换独立设备）；系统代理可共存。
 - 主机 NAT 类型由出口节点协议决定（Hysteria2 全锥 / VMess 多为对称），不是路由器决定。
+- **2.4GHz WiFi 是主机侧最后的天花板**：Switch Lite 只有 2.4GHz WiFi。注入限速 24 / 26 Mbps 时下载 23.3 / 24.5 Mbps 且**零重传**；28 Mbps 时丢包（17.8 Mbps），说明已到这条 WiFi 的实际吞吐上限（不是 CPU、不是节点——节点到测速源单线程 75 Mbps）。设置里的「注入限速」可按环境微调：先 24，稳定再以 2 Mbps 步进往上试；0 = 不限。
 - `scapy` 为 GPL-2.0-only，与本项目 GPL-3.0 的组合作品兼容性存在争议；后续计划把抓包 / 发包边界隔离或替换实现，详见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 - 托盘 / 开机自启、sing-box / Xray 适配层、热点拓扑、自动更新尚未实现。
 

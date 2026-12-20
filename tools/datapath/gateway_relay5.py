@@ -21,16 +21,25 @@ symmetric NAT (type F). An unconnected socket also accepts replies from any
 address, so cone-type probing works too.
 """
 import argparse
+import os
 import queue
 import random
 import select
 import socket
 import struct
+import sys
 import threading
 import time
 
-from scapy.all import Ether, IP, TCP, UDP, Raw, fragment, sendp, sniff
+from scapy.all import Ether, IP, TCP, UDP, Raw, fragment, sendp
 from scapy.config import conf
+
+# 同目录的 fastwire：纯字节解析/构帧（stdlib），替代热路径上的 scapy Packet 对象。
+# 部署/测试加载方式不同（脚本目录 vs importlib），把本文件目录挂上 sys.path 最稳。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+import fastwire as fw
 
 FIN, SYN, RST, PSH, ACK = 0x01, 0x02, 0x04, 0x08, 0x10
 
@@ -39,13 +48,16 @@ UDP_IDLE = 90.0
 MAX_IP_PAYLOAD = 1472
 BASE_RTO = 1.0   # initial RTO; refined from measured RTT (Karn: only on clean segments)
 MAX_RTO = 3.0
-MIN_RTO = 0.30
+MIN_RTO = 1.00   # RFC 6298 建议下限 1s；2.4G WiFi + 主机省电的延迟 ACK 可到几百 ms，0.3s 会假超时
 REXMIT_TICK = 0.05
 MIN_WND = 16384
 MAX_WND = 512 * 1024
 MAX_CWND = 512 * 1024
 INIT_CWND = 8 * 1460
-
+# 本端向主机通告的接收窗口（主机上传方向）。旧值沿用 scapy 默认 8192：
+# 在 2.4G WiFi 上 RTT ~10ms 时 8KB/10ms ≈ 6 Mbps，正是上传只有 4.5 Mbps 的元凶之一。
+# 不协商 WScale 时窗口字段上限 65535，这里直接拉满。
+ADV_WINDOW = 65535
 
 class Pacer:
     """Token bucket: injected frames must not be blasted into the console's
@@ -53,7 +65,8 @@ class Pacer:
     retransmitting is much worse than pacing to a sustainable rate."""
 
     def __init__(self, mbps):
-        self.rate = max(0.0, float(mbps)) * 1000000.0 / 8.0
+        self.mbps = max(0.0, float(mbps))
+        self.rate = self.mbps * 1000000.0 / 8.0
         # burst must stay tiny: the console's WiFi is in power-save, so a big
         # burst (a 256 KB token bucket) overflows the AP buffer and frames are
         # dropped silently -> retransmits -> cwnd halves -> 15 Mbps becomes 8.
@@ -76,7 +89,6 @@ class Pacer:
                     return
                 delay = (n - self.tokens) / self.rate
             time.sleep(min(max(delay, 0.0002), 0.02))
-
 
 def recv_exact(s, n):
     buf = b""
@@ -295,11 +307,12 @@ class Sender:
             log("SEND_MODE fallback sendp (%r)" % (e,))
 
     def send(self, frame):
+        """frame 是完整的以太网帧 bytes（fastwire 直接构好的）。"""
         try:
             if self.sock is not None:
-                self.sock.send(frame)
+                self.sock.send(frame)          # L2pcapSocket.send -> raw(bytes) -> pcap_sendpacket
             else:
-                sendp(frame, iface=self.iface, verbose=False)
+                sendp(Ether(frame), iface=self.iface, verbose=False)
             self.tx_ok += 1
             return True
         except Exception:
@@ -474,20 +487,33 @@ def main():
         """按目标主机 IP 选目的 MAC（多主机）；查不到时退回第一台主机的 MAC。"""
         return ip_to_mac.get(str(ip), sw_mac)
 
-    def send_pkt(l3, payload=b"", note=""):
-        frame = Ether(src=pc_mac, dst=dst_mac_for(l3.dst)) / l3
-        if payload:
-            frame = frame / Raw(load=payload)
+    # 热路径统一走 fastwire 的 bytes 构帧：scapy 的 Packet 构一帧约 0.42ms，
+    # 在 1400 包/秒时单核就满了（16 Mbps 时 relay CPU 96%）。
+    pc_mac_b = fw.mac_to_bytes(pc_mac)
+    sw_mac_b = fw.mac_to_bytes(sw_mac)
+    mac_b = {ip: fw.mac_to_bytes(m) for m, ip in hosts}
+
+    def dst_mac_b(ip):
+        return mac_b.get(str(ip), sw_mac_b)
+
+    def send_tcp(src_ip, sport, dst_ip, dport, seq, ack, flags, payload=b"", window=ADV_WINDOW, note=""):
+        frame = fw.build_tcp_frame(dst_mac_b(dst_ip), pc_mac_b, src_ip, dst_ip,
+                                   sport, dport, seq, ack, flags, window, payload)
         if sender.send(frame):
             vlog(note)
 
     def send_udp(src_ip, sport, dst_ip, dport, data, note):
-        pkt = IP(src=src_ip, dst=dst_ip) / UDP(sport=sport, dport=dport) / Raw(load=data)
         try:
-            frags = fragment(pkt) if len(bytes(pkt)) > MAX_IP_PAYLOAD else [pkt]
-            dmac = dst_mac_for(dst_ip)
-            for f in frags:
-                sender.send(Ether(src=pc_mac, dst=dmac) / f)
+            if 28 + len(data) <= 1500:
+                frame = fw.build_udp_frame(dst_mac_b(dst_ip), pc_mac_b, src_ip, dst_ip,
+                                          sport, dport, data)
+                if sender.send(frame):
+                    vlog(note)
+                return
+            # 少见的大 UDP（>1472B）才走 scapy 的 IP 分片
+            pkt = IP(src=src_ip, dst=dst_ip) / UDP(sport=sport, dport=dport) / Raw(load=data)
+            for f in fragment(pkt):
+                sender.send(bytes(Ether(src=pc_mac, dst=dst_mac_for(dst_ip)) / f))
             vlog(note)
         except Exception as e:
             log("SENDUDP_ERR %r" % (e,))
@@ -545,8 +571,8 @@ def main():
                         seq = c.sseq
                         c.sseq = (c.sseq + 1) & 0xFFFFFFFF
                         ack = c.cseq
-                    send_pkt(IP(src=c.server[0], dst=c.client[0]) / TCP(sport=c.server[1], dport=c.client[1],
-                             seq=seq, ack=ack, flags=FIN | ACK), note="INJECT_FIN seq=%d" % seq)
+                    send_tcp(c.server[0], c.server[1], c.client[0], c.client[1],
+                             seq, ack, FIN | ACK, note="INJECT_FIN seq=%d" % seq)
                     vlog("UPSTREAM_CLOSE %s:%d" % (c.server[0], c.server[1]))
                     break
                 vlog("UPSTREAM_DATA %d bytes from %s:%d" % (len(data), c.server[0], c.server[1]))
@@ -570,9 +596,10 @@ def main():
                         c.inflight += len(chunk)
                         ack = c.cseq
                     c.bytes_down += len(chunk)
+                    stat["down"] += len(chunk)
                     pacer.wait(len(chunk))
-                    send_pkt(IP(src=c.server[0], dst=c.client[0]) / TCP(sport=c.server[1], dport=c.client[1],
-                             seq=seq, ack=ack, flags=PSH | ACK), payload=chunk,
+                    send_tcp(c.server[0], c.server[1], c.client[0], c.client[1],
+                             seq, ack, PSH | ACK, payload=chunk,
                              note="INJECT %d bytes seq=%d ack=%d" % (len(chunk), seq, ack))
         except Exception as e:
             vlog("READER_ERR %r" % (e,))
@@ -624,6 +651,8 @@ def main():
                     first[2] = time.time()
                     first[3] += 1
                     c.retransmits += 1
+                    stat["rex"] += 1
+                    stat["fast"] += 1
                     fast = (first[0], first[1], c.cseq)
             else:
                 c.dupacks = 0
@@ -632,57 +661,48 @@ def main():
         if fast:
             seq, chunk, ack = fast
             vlog("FAST_REXMIT %d bytes seq=%d" % (len(chunk), seq))
-            send_pkt(IP(src=c.server[0], dst=c.client[0]) / TCP(sport=c.server[1], dport=c.client[1],
-                     seq=seq, ack=ack, flags=PSH | ACK), payload=chunk)
+            send_tcp(c.server[0], c.server[1], c.client[0], c.client[1],
+                     seq, ack, PSH | ACK, payload=chunk)
 
-    def handle_tcp(pkt):
-        ip, tcp = pkt[IP], pkt[TCP]
-        try:
-            hdr_len = int(ip.ihl) * 4 + int(tcp.dataofs) * 4
-            real_len = max(0, int(ip.len) - hdr_len)
-        except Exception:
-            real_len = len(bytes(tcp.payload))
-        payload = bytes(tcp.payload)[:real_len]
-        key = (ip.src, tcp.sport, ip.dst, tcp.dport)
-        flags = int(tcp.flags)
+    def handle_tcp(f):
+        """f = fastwire.parse_frame() 的 dict（纯字节解析，不再构造 scapy 对象）。"""
+        src_ip, dst_ip = f["src_ip"], f["dst_ip"]
+        sport, dport = f["sport"], f["dport"]
+        flags = f["flags"]; tseq = f["seq"]; tack = f["ack"]
+        twindow = f["window"]; payload = f["payload"]; plen = len(payload)
+        key = (src_ip, sport, dst_ip, dport)
         c = conns.get(key)
         vlog("TCP f=%02x len=%d seq=%d ack=%d cseq=%d sseq=%d sport=%d dport=%d" % (
-            flags, len(payload), tcp.seq, tcp.ack, (c.cseq if c else -1), (c.sseq if c else -1), tcp.sport, tcp.dport))
+            flags, plen, tseq, tack, (c.cseq if c else -1), (c.sseq if c else -1), sport, dport))
 
         if flags & SYN and not flags & ACK:
             isn = random.randint(1, 0x7FFFFFFF)
             # honour the console's advertised window, including its WScale option:
             # using the unscaled 16-bit field would cap in-flight data at ~64 KB,
             # which at ~35 ms RTT is only ~15 Mbps -- i.e. the old throughput ceiling.
-            shift = 0
-            try:
-                for opt_name, opt_val in tcp.options:
-                    if opt_name == "WScale":
-                        shift = int(opt_val)
-            except Exception:
+            shift = f.get("wscale")
+            if shift is None:
                 shift = 0
-            wnd = int(tcp.window or 0) << shift
+            wnd = int(twindow or 0) << shift
             if wnd <= 0:
                 wnd = 65535
             wnd = max(MIN_WND, min(wnd, MAX_WND))
-            conn = Conn(ip.src, tcp.sport, ip.dst, tcp.dport, isn, tcp.seq, wnd, shift)
+            conn = Conn(src_ip, sport, dst_ip, dport, isn, tseq, wnd, shift)
             conn.key = key
             conns[key] = conn
             try:
                 if socks_addr:
-                    conn.sock = socks5_connect(socks_addr, ip.dst, tcp.dport)
+                    conn.sock = socks5_connect(socks_addr, dst_ip, dport)
                 else:
-                    conn.sock = socket.create_connection((ip.dst, tcp.dport), timeout=6)
+                    conn.sock = socket.create_connection((dst_ip, dport), timeout=6)
                 conn.sock.settimeout(None)
             except Exception as e:
-                log("CONNECT_FAIL %s:%d %r" % (ip.dst, tcp.dport, e))
-                send_pkt(IP(src=ip.dst, dst=ip.src) / TCP(sport=tcp.dport, dport=tcp.sport,
-                         seq=0, ack=tcp.seq + 1, flags=RST | ACK))
+                log("CONNECT_FAIL %s:%d %r" % (dst_ip, dport, e))
+                send_tcp(dst_ip, dport, src_ip, sport, 0, (tseq + 1) & 0xFFFFFFFF, RST | ACK)
                 conns.pop(key, None)
                 return
-            send_pkt(IP(src=ip.dst, dst=ip.src) / TCP(sport=tcp.dport, dport=tcp.sport,
-                     seq=conn.sseq, ack=conn.cseq, flags=SYN | ACK),
-                     note="OPEN %s:%d -> %s:%d wnd=%d" % (ip.src, tcp.sport, ip.dst, tcp.dport, conn.wnd))
+            send_tcp(dst_ip, dport, src_ip, sport, conn.sseq, conn.cseq, SYN | ACK,
+                     note="OPEN %s:%d -> %s:%d wnd=%d" % (src_ip, sport, dst_ip, dport, conn.wnd))
             conn.sseq = (conn.sseq + 1) & 0xFFFFFFFF
             threading.Thread(target=reader, args=(conn, key), daemon=True).start()
             threading.Thread(target=writer, args=(conn,), daemon=True).start()
@@ -690,9 +710,9 @@ def main():
 
         if not c or c.closed:
             if not (flags & SYN):
-                send_pkt(IP(src=ip.dst, dst=ip.src) / TCP(sport=tcp.dport, dport=tcp.sport,
-                         seq=tcp.ack, ack=(tcp.seq + len(payload)) & 0xFFFFFFFF, flags=RST | ACK),
-                         note="RST_UNKNOWN %s:%d" % (ip.src, tcp.sport))
+                send_tcp(dst_ip, dport, src_ip, sport, tack,
+                         (tseq + plen) & 0xFFFFFFFF, RST | ACK,
+                         note="RST_UNKNOWN %s:%d" % (src_ip, sport))
             return
 
         if flags & RST:
@@ -700,10 +720,10 @@ def main():
             return
 
         if flags & ACK:
-            on_ack(c, tcp.ack, tcp.window)
+            on_ack(c, tack, twindow)
 
         if payload:
-            if tcp.seq == c.cseq:
+            if tseq == c.cseq:
                 try:
                     c.to_up.put_nowait(payload)
                 except queue.Full:
@@ -715,25 +735,22 @@ def main():
                         log("UP_QUEUE_FULL %s:%d" % (c.client[0], c.client[1]))
                     return
                 with c.lock:
-                    c.cseq = (c.cseq + len(payload)) & 0xFFFFFFFF
+                    c.cseq = (c.cseq + plen) & 0xFFFFFFFF
                     ack = c.cseq
                     seq = c.sseq
-                send_pkt(IP(src=ip.dst, dst=ip.src) / TCP(sport=tcp.dport, dport=tcp.sport,
-                         seq=seq, ack=ack, flags=ACK))
+                send_tcp(dst_ip, dport, src_ip, sport, seq, ack, ACK)
             else:
                 with c.lock:
                     ack = c.cseq
                     seq = c.sseq
-                send_pkt(IP(src=ip.dst, dst=ip.src) / TCP(sport=tcp.dport, dport=tcp.sport,
-                         seq=seq, ack=ack, flags=ACK))
+                send_tcp(dst_ip, dport, src_ip, sport, seq, ack, ACK)
 
         if flags & FIN:
             with c.lock:
                 seq = c.sseq
-                ack = (tcp.seq + len(payload) + 1) & 0xFFFFFFFF
+                ack = (tseq + plen + 1) & 0xFFFFFFFF
                 c.sseq = (c.sseq + 1) & 0xFFFFFFFF
-            send_pkt(IP(src=ip.dst, dst=ip.src) / TCP(sport=tcp.dport, dport=tcp.sport,
-                     seq=seq, ack=ack, flags=FIN | ACK), note="OUT_FIN seq=%d" % seq)
+            send_tcp(dst_ip, dport, src_ip, sport, seq, ack, FIN | ACK, note="OUT_FIN seq=%d" % seq)
             close_conn(c, key, "fin")
 
     # ---------------- retransmission timer ----------------
@@ -759,17 +776,22 @@ def main():
                             seg[3] += 1
                             batch.append((seg[0], seg[1]))
                     if first_timeout:
+                        log("RTO_TIMEOUT %s:%d cwnd=%d ssthresh=%d inflight=%d rto=%.2f srtt=%s" % (
+                            c.client[0], c.client[1], int(c.cwnd), int(c.ssthresh), c.inflight,
+                            rto, ("%.3f" % c.srtt) if c.srtt is not None else "?"))
                         c.ssthresh = max(c.cwnd * 0.5, 2.0 * MSS)
                         c.cwnd = 2.0 * MSS
                     if batch:
                         c.rto = min(c.rto * 2, MAX_RTO)
                         c.retransmits += len(batch)
+                        stat["rex"] += len(batch)
+                        stat["rto"] += len(batch)
                         ack = c.cseq
                 for seq, chunk in batch:
                     pacer.wait(len(chunk))
                     vlog("REXMIT %d bytes seq=%d rto=%.2f" % (len(chunk), seq, rto))
-                    send_pkt(IP(src=c.server[0], dst=c.client[0]) / TCP(sport=c.server[1], dport=c.client[1],
-                             seq=seq, ack=ack, flags=PSH | ACK), payload=chunk)
+                    send_tcp(c.server[0], c.server[1], c.client[0], c.client[1],
+                             seq, ack, PSH | ACK, payload=chunk)
 
     # ---------------- UDP ----------------
 
@@ -821,14 +843,14 @@ def main():
     dns_cache = {}
     dns_cache_lock = threading.Lock()
 
-    def handle_dns(ip, udp, data):
+    def handle_dns(src_ip, dst_ip, sport, data):
         """主机 DNS 查询：先走节点侧干净 TCP DNS（结果缓存），失败再退回直连 UDP 上游。
         AAAA 直接回 NODATA，强制主机走 IPv4（中继只代理 IPv4）。"""
         key = dns_qname(data)
         if key and key[1] == 28:
             resp = dns_nodata_response(data)
             if resp:
-                send_udp(ip.dst, 53, ip.src, udp.sport, resp, "DNS_AAAA_NODATA %s" % key[0])
+                send_udp(dst_ip, 53, src_ip, sport, resp, "DNS_AAAA_NODATA %s" % key[0])
             return
         now = time.time()
         resp = None
@@ -867,31 +889,28 @@ def main():
                     dns_cache[qkey] = (now + ttl, resp)
                 log("DNS_CLEAN %s type=%d ttl=%d via=%s" % (key[0], key[1], ttl, used))
         if resp is not None:
-            send_udp(ip.dst, 53, ip.src, udp.sport, resp, "DNS_REPLY %d bytes %s -> %s" % (len(resp), ip.dst, ip.src))
+            send_udp(dst_ip, 53, src_ip, sport, resp, "DNS_REPLY %d bytes %s -> %s" % (len(resp), dst_ip, src_ip))
         else:
             log("DNS_FAIL %s" % (key[0] if key else "?"))
 
-    def handle_udp(pkt):
-        ip, udp = pkt[IP], pkt[UDP]
-        try:
-            real_len = max(0, int(ip.len) - int(ip.ihl) * 4 - 8)
-        except Exception:
-            real_len = len(bytes(udp.payload))
-        data = bytes(udp.payload)[:real_len]
-        if udp.dport in (67, 68) or udp.sport == 67:
+    def handle_udp(f):
+        src_ip, dst_ip = f["src_ip"], f["dst_ip"]
+        sport, dport = f["sport"], f["dport"]
+        data = f["payload"]
+        if dport in (67, 68) or sport == 67:
             return
-        if udp.dport == 53:
-            handle_dns(ip, udp, data)
+        if dport == 53:
+            handle_dns(src_ip, dst_ip, sport, data)
             return
-        if ip.dst == args.pc_ip:
+        if dst_ip == args.pc_ip:
             return
-        upstream, expect = (ip.dst, udp.dport), (ip.dst, udp.dport)
-        key = (ip.src, udp.sport)
+        upstream, expect = (dst_ip, dport), (dst_ip, dport)
+        key = (src_ip, sport)
         with flows_lock:
             flow = flows.get(key)
             if not flow or flow.closed:
                 flow = UdpFlow(key)
-                if socks_addr and udp.dport != 53:
+                if socks_addr and dport != 53:
                     try:
                         flow.socks_relay, flow.socks_ctrl = socks_udp_associate(socks_addr)
                         flow.mode = "socks"
@@ -899,50 +918,54 @@ def main():
                         log("SOCKS_UDP_FAIL %r" % (e,))
                 flows[key] = flow
                 threading.Thread(target=udp_reader, args=(flow,), daemon=True).start()
-                vlog("UDP_NEW %s:%d local_port=%d mode=%s" % (ip.src, udp.sport, flow.sock.getsockname()[1], flow.mode))
+                vlog("UDP_NEW %s:%d local_port=%d mode=%s" % (src_ip, sport, flow.sock.getsockname()[1], flow.mode))
         flow.alias[upstream] = expect
         flow.last = time.time()
         try:
-            if flow.mode == "socks" and udp.dport != 53:
+            if flow.mode == "socks" and dport != 53:
                 flow.sock.sendto(socks_udp_encode(upstream[0], upstream[1], data), flow.socks_relay)
             else:
                 flow.sock.sendto(data, upstream)
-            vlog("UDP_FWD %d bytes %s:%d -> %s:%d mode=%s" % (len(data), ip.src, udp.sport, upstream[0], upstream[1], flow.mode))
+            vlog("UDP_FWD %d bytes %s:%d -> %s:%d mode=%s" % (len(data), src_ip, sport, upstream[0], upstream[1], flow.mode))
         except Exception as e:
             log("UDP_SEND_ERR %r" % (e,))
 
     # ---------------- dispatch ----------------
 
-    def on_packet(pkt):
+    def on_frame(raw):
+        """Npcap 原始以太网帧入口（不做 scapy 解析）。"""
         try:
             stat["pkts"] += 1
-            if IP not in pkt:
+            f = fw.parse_frame(raw)
+            if f is None:
                 return
-            if UDP in pkt and is_dhcp_port(pkt[UDP].sport, pkt[UDP].dport):
+            if f["proto"] == 17 and is_dhcp_port(f["sport"], f["dport"]):
                 return  # DHCP 归抢答器；中继不代理 DHCP，也不从 0.0.0.0 学 MAC
             # 按真实源 IP 学 MAC：主机用旧 IP（手机 .102 还没切到 .200）时，回包也不会发错人
             try:
-                src_mac = str(pkt[Ether].src).lower() if Ether in pkt else ""
-                src_ip = str(pkt[IP].src)
+                src_mac = f["src_mac"]
+                src_ip = f["src_ip"]
                 if learn_host_mapping(ip_to_mac, host_macs, src_ip, src_mac):
+                    mac_b[src_ip] = fw.mac_to_bytes(src_mac)
                     log("MAP %s -> %s" % (src_ip, src_mac))
             except Exception:
                 pass
-            if UDP in pkt:
-                handle_udp(pkt)
-            elif TCP in pkt:
-                handle_tcp(pkt)
+            if f["proto"] == 17:
+                handle_udp(f)
+            elif f["proto"] == 6:
+                handle_tcp(f)
         except Exception as e:
             log("PKT_ERR %r" % (e,))
 
-    stat = {"pkts": 0}
+    stat = {"pkts": 0, "rex": 0, "fast": 0, "rto": 0, "down": 0}
 
     def heartbeat():
         while True:
             time.sleep(5)
             try:
-                log("STAT pkts=%d tx_ok=%d tx_fail=%d conns=%d flows=%d cpu=%.1f" % (
-                    stat["pkts"], sender.tx_ok, sender.tx_fail, len(conns), len(flows), time.process_time()))
+                log("STAT pkts=%d tx_ok=%d tx_fail=%d conns=%d flows=%d cpu=%.1f pace=%.0f rex=%d fast=%d rto=%d" % (
+                    stat["pkts"], sender.tx_ok, sender.tx_fail, len(conns), len(flows), time.process_time(),
+                    pacer.mbps, stat["rex"], stat["fast"], stat["rto"]))
                 for c in list(conns.values()):
                     if c.closed:
                         continue
@@ -955,9 +978,28 @@ def main():
     threading.Thread(target=rexmit_loop, daemon=True).start()
     threading.Thread(target=heartbeat, daemon=True).start()
     log("GW5_READY")
-    sniff(iface=args.iface, filter=flt, prn=on_packet, store=False, timeout=args.duration)
+    listener = None
+    try:
+        listener = conf.L2listen(iface=args.iface, filter=flt)
+    except Exception as e:
+        log("LISTEN_FAIL %r" % (e,))
+    if listener is not None:
+        deadline = time.time() + args.duration
+        try:
+            while time.time() < deadline:
+                try:
+                    _cls, rawpkt, _ts = listener.recv_raw()
+                except Exception as e:
+                    log("RECV_ERR %r" % (e,))
+                    break
+                if rawpkt:
+                    on_frame(rawpkt)
+        finally:
+            try:
+                listener.close()
+            except Exception:
+                pass
     log("GW5_EXIT")
-
 
 if __name__ == "__main__":
     main()
