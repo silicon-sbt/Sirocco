@@ -7,7 +7,7 @@ from unittest import mock
 import yaml
 
 from tests._util import ROOT, make_profile_yaml
-from aegis import config as config_mod
+from sirocco import config as config_mod
 
 ADAPTER = {
     "Name": "eth0",
@@ -48,7 +48,7 @@ class ConfigLoadTest(unittest.TestCase):
             self.assertEqual(cfg["mihomo"]["group"], "节点选择")
 
     def test_load_missing_file_returns_defaults(self):
-        cfg = config_mod.load(os.path.join(tempfile.gettempdir(), "no-such-aegis-config.yaml"))
+        cfg = config_mod.load(os.path.join(tempfile.gettempdir(), "no-such-sirocco-config.yaml"))
         self.assertEqual(cfg["network"]["topology"], "same_lan_gateway")
 
     def test_save_roundtrip(self):

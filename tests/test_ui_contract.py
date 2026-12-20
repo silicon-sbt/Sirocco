@@ -117,7 +117,7 @@ class UiContractTest(unittest.TestCase):
         for s in ("res.starting", "res.busy", "action_error", "启动中", "接口未响应", "lastActionError", "timeout: 6000"):
             self.assertIn(s, self.js)
         self.assertIn("visibilitychange", self.js)
-        with open(os.path.join(ROOT, "aegis", "serve.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "sirocco", "serve.py"), encoding="utf-8") as f:
             src = f.read()
         for s in ("def action(self, action)", "def _run_action", "action_started", "action_error", "request_queue_size = 64"):
             self.assertIn(s, src)
@@ -142,11 +142,11 @@ class UiContractTest(unittest.TestCase):
         self.assertNotIn(".main.page-enter", css)
         self.assertNotIn("@keyframes pageEnter", css)
         self.assertNotIn("animation: fade .18s ease", css)
-        with open(os.path.join(ROOT, "aegis", "serve.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "sirocco", "serve.py"), encoding="utf-8") as f:
             serve_src = f.read()
         for s in ("/api/host-status", "def host_status", "probe_hosts", "_host_states", "复测一次确认"):
             self.assertIn(s, serve_src)
-        with open(os.path.join(ROOT, "aegis", "netinfo.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "sirocco", "netinfo.py"), encoding="utf-8") as f:
             netinfo_src = f.read()
         for s in ("def probe_hosts", 'rec["state"] = "online"', "ip_now"):
             self.assertIn(s, netinfo_src)
@@ -163,7 +163,7 @@ class UiContractTest(unittest.TestCase):
         self.assertIn("每 2 秒刷新", self.js)
         self.assertIn("忘记此网络", self.js)
         self.assertIn("忘记此网络", self.html)
-        with open(os.path.join(ROOT, "aegis", "netinfo.py"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "sirocco", "netinfo.py"), encoding="utf-8") as f:
             netinfo_src = f.read()
         self.assertIn("切到系统代理不会自动关 TUN", netinfo_src)
         self.assertIn("2110-3131", netinfo_src)

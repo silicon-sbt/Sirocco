@@ -4,7 +4,7 @@ logs/
 data/
 config.yaml
 
-# 内核与 geodata：由 python aegis.py core --install 下载，绝不入库
+# 内核与 geodata：由 python sirocco.py core --install 下载，绝不入库
 core/*
 !core/README.md
 
@@ -43,4 +43,4 @@ Thumbs.db
 /docs/internal/
 /scripts/spike/
 /QQ*.png
-/AegisBuild/
+/SiroccoBuild/

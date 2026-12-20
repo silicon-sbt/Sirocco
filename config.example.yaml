@@ -1,4 +1,4 @@
-# Aegis 配置（由 python aegis.py init 生成，可手工调整）
+# Sirocco 配置（由 python sirocco.py init 生成，可手工调整）
 network:
   mode: dhcp                 # dhcp = 主机零配置（PC 抢答 DHCP）；manual = 主机手填 IP/掩码/网关/DNS（不跑 DHCP 抢答）
   interface: auto            # auto 或网卡名，如 "以太网"
@@ -21,7 +21,7 @@ relay:
 mihomo:
   binary: auto               # auto = core/mihomo.exe → tools/mihomo/bin → Clash Verge → PATH
   profile: auto              # 本地 YAML 路径或 URL；auto = data/profile.yaml → Clash Verge 当前订阅
-  subscription: ""           # 订阅来源（URL 或本地文件）；由界面导入 / python aegis.py sub 写入
+  subscription: ""           # 订阅来源（URL 或本地文件）；由界面导入 / python sirocco.py sub 写入
   mixed_port: 17890
   controller: 127.0.0.1:19090
   group: 节点选择            # 固定出口节点所在的策略组

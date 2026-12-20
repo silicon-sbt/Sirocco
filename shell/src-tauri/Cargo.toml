@@ -1,7 +1,7 @@
 [package]
-name = "aegis-shell"
-version = "0.1.0"
-description = "Aegis 主机加速器"
+name = "sirocco-shell"
+version = "0.2.0"
+description = "Sirocco 主机加速器"
 edition = "2021"
 rust-version = "1.77"
 

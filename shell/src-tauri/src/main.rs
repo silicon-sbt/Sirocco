@@ -67,7 +67,7 @@ fn main() {
                 "main",
                 tauri::WebviewUrl::External(API.parse().expect("valid api url")),
             )
-            .title("Aegis · 主机加速器")
+            .title("Sirocco · 主机加速器")
             .inner_size(1280.0, 820.0)
             .min_inner_size(1080.0, 700.0)
             .center()
@@ -173,7 +173,7 @@ fn http_post(path: &str, body: &str, timeout: Duration) -> Result<String, String
     }
 }
 
-/// 退出清理（幂等）：停组件 -> 停后端 -> 兜底 aegis.py stop。
+/// 退出清理（幂等）：停组件 -> 停后端 -> 兜底 sirocco.py stop。
 fn cleanup(reason: &str) {
     let _guard = CLEANUP_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if CLEANUP_DONE.load(Ordering::SeqCst) {
@@ -295,9 +295,9 @@ fn cleanup(reason: &str) {
     }
 
     // 2) 兜底：/api/shutdown 失败、后端不可达、或自启 Child 最终被强杀时，
-    //    用 CREATE_NO_WINDOW 跑 aegis.py stop，确保 mihomo/relay/dhcp 不残留。
+    //    用 CREATE_NO_WINDOW 跑 sirocco.py stop，确保 mihomo/relay/dhcp 不残留。
     if need_fallback {
-        log("cleanup: fallback stop starting (aegis.py stop)");
+        log("cleanup: fallback stop starting (sirocco.py stop)");
         let ok = run_fallback_stop(&root);
         log(&format!("cleanup: fallback stop finished ok={}", ok));
     } else {
@@ -330,12 +330,12 @@ fn python_candidates(root: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// 兜底执行 aegis.py stop（无控制台窗口）；最多等 10s，超时则杀掉这个 stop 进程。
+/// 兜底执行 sirocco.py stop（无控制台窗口）；最多等 10s，超时则杀掉这个 stop 进程。
 fn run_fallback_stop(root: &Path) -> bool {
-    let script = root.join("aegis.py");
+    let script = root.join("sirocco.py");
     if !script.exists() {
         log(&format!(
-            "cleanup: fallback stop skipped, aegis.py not found at {:?}",
+            "cleanup: fallback stop skipped, sirocco.py not found at {:?}",
             script
         ));
         return false;
@@ -400,9 +400,9 @@ fn ensure_backend(budget: Duration) -> bool {
         return true;
     }
     let root = project_root();
-    let script = root.join("aegis.py");
+    let script = root.join("sirocco.py");
     if !script.exists() {
-        log("aegis.py not found next to exe");
+        log("sirocco.py not found next to exe");
     } else {
         for exe in python_candidates(&root) {
             let mut cmd = Command::new(&exe);
@@ -450,7 +450,7 @@ fn project_root() -> PathBuf {
         .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         .unwrap_or_else(|| PathBuf::from("."));
     for _ in 0..8 {
-        if dir.join("aegis.py").exists() {
+        if dir.join("sirocco.py").exists() {
             return dir;
         }
         match dir.parent() {

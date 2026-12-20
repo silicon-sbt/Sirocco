@@ -1205,7 +1205,7 @@ class App:
 
 def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
-        server_version = "AegisUI/0.2"
+        server_version = "SiroccoUI/0.2"
 
         def log_message(self, fmt, *args):
             pass
@@ -1368,13 +1368,13 @@ def serve(port=18765):
         httpd = _ExclusiveHTTPServer(("127.0.0.1", int(port)), make_handler(app))
     except OSError as e:
         try:
-            print("端口 %d 已被占用（多半是已经有一个 Aegis 后端在跑）: %r" % (int(port), e), flush=True)
+            print("端口 %d 已被占用（多半是已经有一个 Sirocco 后端在跑）: %r" % (int(port), e), flush=True)
         except Exception:
             pass
         return
     app.httpd = httpd
     try:
-        print("Aegis UI: http://127.0.0.1:%d" % int(port), flush=True)
+        print("Sirocco UI: http://127.0.0.1:%d" % int(port), flush=True)
     except Exception:
         pass  # pythonw.exe 没有 stdout
     httpd.serve_forever()

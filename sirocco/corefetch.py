@@ -18,7 +18,7 @@ from . import proc
 MIHOMO_RELEASE_API = "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest"
 RULES_RELEASE_API = "https://api.github.com/repos/MetaCubeX/meta-rules-dat/releases/latest"
 VERSION_FILE = "VERSION"
-UA = "aegis-accelerator"
+UA = "sirocco-accelerator"
 
 GEODATA_ASSETS = {
     "Country.mmdb": "country.mmdb",
@@ -31,13 +31,13 @@ REQUIRED_GEODATA = ("Country.mmdb", "geoip.dat", "geosite.dat")
 _version_cache = {}
 
 
-# GitHub 直连在部分网络下会超时/空回复；直连失败后回退到镜像（可用 AEGIS_GH_PROXY 覆盖，逗号分隔）。
+# GitHub 直连在部分网络下会超时/空回复；直连失败后回退到镜像（可用 SIROCCO_GH_PROXY 覆盖，逗号分隔）。
 MIRROR_PREFIXES = ("https://gh-proxy.org/", "https://gh-proxy.com/")
 DIRECT_TIMEOUT = 25
 
 
 def _mirror_prefixes():
-    env = (os.environ.get("AEGIS_GH_PROXY") or "").strip()
+    env = (os.environ.get("SIROCCO_GH_PROXY") or "").strip()
     if env:
         return [p.strip().rstrip("/") + "/" for p in env.split(",") if p.strip()]
     return list(MIRROR_PREFIXES)

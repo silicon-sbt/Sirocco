@@ -86,7 +86,7 @@
   }
 
   /* ---------------- theme ---------------- */
-  var THEME_KEY = "aegis-theme";
+  var THEME_KEY = "sirocco-theme";
   function applyTheme(t) {
     document.documentElement.setAttribute("data-theme", t);
     $("theme-label").textContent = t === "dark" ? "切换为浅色" : "切换为深色";

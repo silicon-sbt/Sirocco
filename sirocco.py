@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Aegis 命令行：一键编排主机加速器。
+"""Sirocco 命令行：一键编排主机加速器。
 
-    python aegis.py core --install  # 下载官方 mihomo + geodata 到 core/
-    python aegis.py sub <url|文件>  # 导入 Clash 订阅（缓存到 data/profile.yaml）
-    python aegis.py init            # 探测网卡/IP，生成 config.yaml
-    python aegis.py discover        # 抓主机 DHCP 请求，识别主机 MAC
-    python aegis.py plan            # 打印解析后的完整配置（不启动）
-    python aegis.py doctor          # 体检：Npcap/依赖/内核/订阅/端口/主机
-    python aegis.py start           # 启动 mihomo 边车 + 中继 + DHCP 抢答
-    python aegis.py stop            # 全部停止并清理历史遗留改动
-    python aegis.py status          # 运行状态 + 各组件日志尾巴
-    python aegis.py serve           # 启动本地 UI（默认 http://127.0.0.1:18765）
+    python sirocco.py core --install  # 下载官方 mihomo + geodata 到 core/
+    python sirocco.py sub <url|文件>  # 导入 Clash 订阅（缓存到 data/profile.yaml）
+    python sirocco.py init            # 探测网卡/IP，生成 config.yaml
+    python sirocco.py discover        # 抓主机 DHCP 请求，识别主机 MAC
+    python sirocco.py plan            # 打印解析后的完整配置（不启动）
+    python sirocco.py doctor          # 体检：Npcap/依赖/内核/订阅/端口/主机
+    python sirocco.py start           # 启动 mihomo 边车 + 中继 + DHCP 抢答
+    python sirocco.py stop            # 全部停止并清理历史遗留改动
+    python sirocco.py status          # 运行状态 + 各组件日志尾巴
+    python sirocco.py serve           # 启动本地 UI（默认 http://127.0.0.1:18765）
 """
 import argparse
 import json
@@ -37,12 +37,12 @@ if os.name == "nt" and sys.stdout is not None and sys.stdout.isatty():
 
 sys.path.insert(0, ROOT)
 
-from aegis import config as config_mod
-from aegis import corefetch
-from aegis import mihomo as mihomo_mod
-from aegis import netinfo
-from aegis import subscription as subscription_mod
-from aegis import supervisor as sup_mod
+from sirocco import config as config_mod
+from sirocco import corefetch
+from sirocco import mihomo as mihomo_mod
+from sirocco import netinfo
+from sirocco import subscription as subscription_mod
+from sirocco import supervisor as sup_mod
 
 
 def _resolved(cfg):
@@ -135,20 +135,20 @@ def cmd_doctor(args):
     def check_binary():
         b = config_mod.find_mihomo_binary(cfg)
         if not b:
-            raise RuntimeError("找不到 mihomo 内核：先运行 python aegis.py core --install")
+            raise RuntimeError("找不到 mihomo 内核：先运行 python sirocco.py core --install")
         ver = corefetch.core_version(b)
         return "%s%s%s" % (b, " (%s)" % ver if ver else "", " [core/]" if os.path.dirname(b) == config_mod.CORE_DIR else "")
 
     def check_geodata():
         missing = corefetch.missing_geodata()
         if missing:
-            raise RuntimeError("缺少 geodata: %s（运行 python aegis.py core --install）" % missing)
+            raise RuntimeError("缺少 geodata: %s（运行 python sirocco.py core --install）" % missing)
         return "Country.mmdb / geoip.dat / geosite.dat 齐全"
 
     def check_profile():
         prof = config_mod.profile_info(cfg)
         if not prof.get("exists"):
-            raise RuntimeError("没有订阅：python aegis.py sub <url|文件>，或在界面「首次设置」导入")
+            raise RuntimeError("没有订阅：python sirocco.py sub <url|文件>，或在界面「首次设置」导入")
         return "%s（%s）" % (prof.get("source"), prof.get("mode"))
 
     def check_adapter():
@@ -192,10 +192,10 @@ def cmd_start(args):
     cfg = config_mod.load(CONFIG_PATH)
     resolved, warns = _resolved(cfg)
     if resolved["network"]["console_mac"] == "auto":
-        print("主机 MAC 未配置，先运行: python aegis.py discover --save（或界面点「发现主机」）")
+        print("主机 MAC 未配置，先运行: python sirocco.py discover --save（或界面点「发现主机」）")
         return 2
     if not resolved.get("_mihomo_binary"):
-        print("找不到 mihomo 内核：运行 python aegis.py core --install（或填 mihomo.binary）")
+        print("找不到 mihomo 内核：运行 python sirocco.py core --install（或填 mihomo.binary）")
         return 2
     for w in warns:
         print("! %s" % w)
@@ -266,12 +266,12 @@ def cmd_node(args):
         print("\nUDP 友好（主机 NAT 更好，A/B）：")
         for n in udp_friendly[:12]:
             print("  " + n)
-    print("\n用法: python aegis.py node \"香港HK-HY2\"")
+    print("\n用法: python sirocco.py node \"香港HK-HY2\"")
     return 0
 
 
 def cmd_topology(args):
-    from aegis import topology as topo_mod
+    from sirocco import topology as topo_mod
     cfg = config_mod.load(CONFIG_PATH)
     current = (cfg.get("network") or {}).get("topology") or "same_lan_gateway"
     print("可用拓扑：")
@@ -305,7 +305,7 @@ def cmd_core(args):
             info["version"] or "未知", "是" if info["bundled"] else "否",
             "齐全" if info["geodata_ok"] else "缺 %s" % info["geodata_missing"]))
     if not info["found"] or not info["geodata_ok"]:
-        print("运行 python aegis.py core --install 一键下载到 core/")
+        print("运行 python sirocco.py core --install 一键下载到 core/")
         return 2
     return 0
 
@@ -335,24 +335,24 @@ def cmd_sub(args):
                 info["proxies"], info["groups"], info["rules"]))
         prof = config_mod.profile_info(cfg)
         print("当前 profile：%s（%s）" % (prof.get("source") or "无", prof.get("mode")))
-        print("用法: python aegis.py sub <url|本地yaml> | --from-verge | --refresh")
+        print("用法: python sirocco.py sub <url|本地yaml> | --from-verge | --refresh")
         return 0 if info["exists"] or prof.get("exists") else 2
     print("已导入：%s 个节点 / %s 个策略组 / %s 条规则" % (
         res.get("proxies"), res.get("groups"), res.get("rules")))
     print("来源：%s" % res.get("source_label"))
     print("缓存：%s" % config_mod.BUNDLED_PROFILE)
-    print("提示：如果加速器正在运行，请重启使新订阅生效（界面「重启」或 python aegis.py stop/start）")
+    print("提示：如果加速器正在运行，请重启使新订阅生效（界面「重启」或 python sirocco.py stop/start）")
     return 0
 
 
 def cmd_serve(args):
-    from aegis import serve as serve_mod
+    from sirocco import serve as serve_mod
     serve_mod.serve(port=args.port)
     return 0
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Aegis 主机加速器")
+    ap = argparse.ArgumentParser(description="Sirocco 主机加速器")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("core", help="下载/检查 mihomo 内核与 geodata")

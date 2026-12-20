@@ -10,8 +10,8 @@ from unittest import mock
 import yaml
 
 from tests._util import make_profile_yaml
-from aegis import config as config_mod
-from aegis import subscription as sub_mod
+from sirocco import config as config_mod
+from sirocco import subscription as sub_mod
 
 
 class _Server:

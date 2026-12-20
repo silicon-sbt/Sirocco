@@ -238,11 +238,11 @@ class Supervisor:
             pass
         try:
             proc.run(["powershell", "-NoProfile", "-Command",
-                      "Remove-NetFirewallRule -DisplayName 'Aegis-DHCP-Test' "
+                      "Remove-NetFirewallRule -DisplayName 'Sirocco-DHCP-Test' "
                       "-ErrorAction SilentlyContinue"], timeout=20)
         except Exception:
             pass
-        for task in ("AegisGateway", "AegisDhcpTest"):
+        for task in ("SiroccoGateway", "SiroccoDhcpTest"):
             try:
                 proc.run(["schtasks", "/end", "/tn", task], timeout=10)
             except Exception:
@@ -352,7 +352,7 @@ class Supervisor:
             conf_path, _ = mihomo_mod.prepare(cfg)
             binary = cfg.get("_mihomo_binary")
             if not binary:
-                raise RuntimeError("找不到 mihomo 内核：运行 python aegis.py core --install")
+                raise RuntimeError("找不到 mihomo 内核：运行 python sirocco.py core --install")
             p, log = self._spawn("mihomo", [binary, "-d", cfg["paths"]["sidecar"]])
             pids["mihomo"] = p.pid
             self._save_pids(pids)

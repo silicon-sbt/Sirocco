@@ -2,7 +2,7 @@ import os
 import unittest
 
 from tests._util import ROOT
-from aegis import supervisor as sup
+from sirocco import supervisor as sup
 
 
 def _cfg(socks="127.0.0.1:17890"):
@@ -31,14 +31,14 @@ class OrphanTest(unittest.TestCase):
         relay = os.path.join(root, "tools", "datapath", "gateway_relay5.py")
         dhcp = os.path.join(root, "tools", "dhcp-race", "dhcp_racer_fast.py")
         mihomo = os.path.join(root, "core", "mihomo.exe")
-        aegis = os.path.join(root, "aegis.py")
+        sirocco = os.path.join(root, "sirocco.py")
         other = os.path.join(root, "tools", "other.py")
         lines = [
             "111|pythonw.exe|C:\\Python312\\pythonw.exe %s --iface 以太网 --pc-ip 192.168.0.106" % relay,
             "112|pythonw.exe|C:\\Python312\\pythonw.exe %s --iface 以太网" % dhcp,
             "113|mihomo.exe|%s -d %s" % (mihomo, side),
             r"114|verge-mihomo.exe|C:\Program Files\Clash Verge\verge-mihomo.exe -d C:\Users\Test\AppData\Roaming\verge",
-            "115|pythonw.exe|C:\\Python312\\pythonw.exe %s serve --port 18765" % aegis,
+            "115|pythonw.exe|C:\\Python312\\pythonw.exe %s serve --port 18765" % sirocco,
             r"116|pythonw.exe|D:\other\gateway_relay5.py --iface x",
             "117|pythonw.exe|C:\\Python312\\pythonw.exe %s" % other,
             "bad|line",
@@ -166,13 +166,13 @@ class KillOrphansTest(unittest.TestCase):
             relay = os.path.join(root, "tools", "datapath", "gateway_relay5.py")
             dhcp = os.path.join(root, "tools", "dhcp-race", "dhcp_racer_fast.py")
             mihomo = os.path.join(root, "core", "mihomo.exe")
-            aegis = os.path.join(root, "aegis.py")
+            sirocco = os.path.join(root, "sirocco.py")
             lines = [
                 "901|pythonw.exe|C:\\Py\\pythonw.exe %s --iface 以太网" % relay,
                 "902|pythonw.exe|C:\\Py\\pythonw.exe %s --iface 以太网" % dhcp,
                 "903|mihomo.exe|%s -d %s" % (mihomo, os.path.join(tmp, "run", "mihomo")),
                 r"904|verge-mihomo.exe|C:\Program Files\Clash Verge\verge-mihomo.exe -d C:\Users\Test\AppData\Roaming\verge",
-                "905|pythonw.exe|C:\\Py\\pythonw.exe %s serve --port 18765" % aegis,
+                "905|pythonw.exe|C:\\Py\\pythonw.exe %s serve --port 18765" % sirocco,
             ]
             with mock.patch.object(s, "_list_processes", return_value=lines), \
                  mock.patch.object(sup, "_kill_tree") as kill, \

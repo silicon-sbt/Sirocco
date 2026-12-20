@@ -1,34 +1,34 @@
-; Aegis 安装程序（Inno Setup 6）
-; 由 scripts/build_release.py 调用：ISCC.exe /DStage=... /DVersion=... /DOutputDir=... /DSetupName=... /DIconFile=... installer\Aegis.iss
+; Sirocco 安装程序（Inno Setup 6）
+; 由 scripts/build_release.py 调用：ISCC.exe /DStage=... /DVersion=... /DOutputDir=... /DSetupName=... /DIconFile=... installer\Sirocco.iss
 
 #ifndef Stage
-  #define Stage "C:\AegisBuild\stage-full"
+  #define Stage "C:\SiroccoBuild\stage-full"
 #endif
 #ifndef Version
-  #define Version "0.1.0"
+  #define Version "0.2.0"
 #endif
 #ifndef OutputDir
-  #define OutputDir "C:\AegisBuild\out"
+  #define OutputDir "C:\SiroccoBuild\out"
 #endif
 #ifndef SetupName
-  #define SetupName "Aegis-Setup-" + Version
+  #define SetupName "Sirocco-Setup-" + Version
 #endif
 #ifndef IconFile
-  #define IconFile "C:\AegisBuild\icon.ico"
+  #define IconFile "C:\SiroccoBuild\icon.ico"
 #endif
 
 [Setup]
 AppId={{B3E7B2C4-6A1D-4F5E-9C8B-7D2E4A6F1C90}
-AppName=Aegis
+AppName=Sirocco
 AppVersion={#Version}
-AppVerName=Aegis {#Version}
+AppVerName=Sirocco {#Version}
 AppPublisher=silicon-sbt
-AppPublisherURL=https://github.com/silicon-sbt/Aegis
-AppSupportURL=https://github.com/silicon-sbt/Aegis/issues
-AppUpdatesURL=https://github.com/silicon-sbt/Aegis/releases
+AppPublisherURL=https://github.com/silicon-sbt/Sirocco
+AppSupportURL=https://github.com/silicon-sbt/Sirocco/issues
+AppUpdatesURL=https://github.com/silicon-sbt/Sirocco/releases
 AppCopyright=Copyright (C) silicon-sbt · GPL-3.0
-DefaultDirName={localappdata}\Programs\Aegis
-DefaultGroupName=Aegis
+DefaultDirName={localappdata}\Programs\Sirocco
+DefaultGroupName=Sirocco
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -38,7 +38,7 @@ MinVersion=10.0
 OutputDir={#OutputDir}
 OutputBaseFilename={#SetupName}
 SetupIconFile={#IconFile}
-UninstallDisplayIcon={app}\Aegis.exe
+UninstallDisplayIcon={app}\Sirocco.exe
 LicenseFile={#Stage}\LICENSE
 Compression=lzma2/max
 SolidCompression=yes
@@ -46,10 +46,10 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
-VersionInfoVersion=0.1.0.0
-VersionInfoProductName=Aegis
+VersionInfoVersion=0.2.0.0
+VersionInfoProductName=Sirocco
 VersionInfoProductVersion={#Version}
-VersionInfoDescription=Aegis 主机加速器 安装程序
+VersionInfoDescription=Sirocco 主机加速器 安装程序
 
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
@@ -61,17 +61,17 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 Source: "{#Stage}\*"; DestDir: "{app}"; Excludes: "config.yaml,data\*,logs\*,run\*,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Aegis"; Filename: "{app}\Aegis.exe"; WorkingDir: "{app}"
-Name: "{group}\卸载 Aegis"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Aegis"; Filename: "{app}\Aegis.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\Sirocco"; Filename: "{app}\Sirocco.exe"; WorkingDir: "{app}"
+Name: "{group}\卸载 Sirocco"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Sirocco"; Filename: "{app}\Sirocco.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Aegis.exe"; Description: "启动 Aegis"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Sirocco.exe"; Description: "启动 Sirocco"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\logs"
 Type: filesandordirs; Name: "{app}\run"
-Type: filesandordirs; Name: "{app}\aegis"
+Type: filesandordirs; Name: "{app}\sirocco"
 Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\core"
 Type: filesandordirs; Name: "{app}\ui"
@@ -99,15 +99,15 @@ begin
   begin
     if not IsNpcapInstalled() then
     begin
-      Log('Aegis: Npcap not found');
-      m := '未检测到 Npcap。主机加速需要 Npcap 抓包驱动（不随 Aegis 分发）。' + #13#10 +
+      Log('Sirocco: Npcap not found');
+      m := '未检测到 Npcap。主机加速需要 Npcap 抓包驱动（不随 Sirocco 分发）。' + #13#10 +
            '请安装 Npcap：https://npcap.com/#download' + #13#10 +
-           '装好后重新启动 Aegis 即可。';
+           '装好后重新启动 Sirocco 即可。';
       if not WizardSilent then MsgBox(m, mbInformation, MB_OK);
     end;
     if not IsWebView2Installed() then
     begin
-      Log('Aegis: WebView2 Runtime not found');
+      Log('Sirocco: WebView2 Runtime not found');
       m := '未检测到 WebView2 Runtime。' + #13#10 +
            'Windows 11 通常已自带；如缺失请安装：' + #13#10 +
            'https://developer.microsoft.com/microsoft-edge/webview2/';
@@ -115,9 +115,9 @@ begin
     end;
     if not FileExists(ExpandConstant('{app}\core\mihomo.exe')) then
     begin
-      Log('Aegis: core not bundled (lite installer)');
+      Log('Sirocco: core not bundled (lite installer)');
       m := '这个安装包未内置代理内核（mihomo / geodata）。' + #13#10 +
-           '首次启动 Aegis 后，按「首次设置」或到设置页在线下载内核即可（需要联网）。';
+           '首次启动 Sirocco 后，按「首次设置」或到设置页在线下载内核即可（需要联网）。';
       if not WizardSilent then MsgBox(m, mbInformation, MB_OK);
     end;
   end;

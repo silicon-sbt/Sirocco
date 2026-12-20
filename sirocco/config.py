@@ -254,7 +254,7 @@ def resolve(cfg, allow_missing_console=False):
     if not net.get("console_mac") or net["console_mac"] == "auto":
         if allow_missing_console:
             net["console_mac"] = "auto"
-            warns.append("console_mac 未配置：在界面里点「发现主机」，或运行 python aegis.py discover")
+            warns.append("console_mac 未配置：在界面里点「发现主机」，或运行 python sirocco.py discover")
         else:
             raise RuntimeError("还没有添加主机：先在界面「连接方式」里点「发现主机」添加主机")
 
@@ -303,7 +303,7 @@ def resolve(cfg, allow_missing_console=False):
                 warns.append("没有订阅：请在界面「首次设置」里导入订阅链接/YAML，或手工填 mihomo.profile")
 
     if not find_mihomo_binary(out):
-        warns.append("没有找到 mihomo 内核：运行 python aegis.py core --install 自动下载，或把二进制放到 core/mihomo.exe")
+        warns.append("没有找到 mihomo 内核：运行 python sirocco.py core --install 自动下载，或把二进制放到 core/mihomo.exe")
 
     # 运行期路径统一成绝对路径，命令行从任意目录执行都落到项目根
     paths = out.setdefault("paths", {})

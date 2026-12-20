@@ -1,7 +1,7 @@
 /*! hyperellipse v1.0.5 — MIT License — Copyright (c) Mikhail Mogilnikov
  *  Transparent CSS corner-shape polyfill (squircles / superellipses / scoops / notches).
  *  Upstream: https://github.com/mikhailmogilnikov/hyperellipse
- *  Vendored for Aegis UI: fallback for browsers/WebView2 without native corner-shape (e.g. WebView2 131).
+ *  Vendored for Sirocco UI: fallback for browsers/WebView2 without native corner-shape (e.g. WebView2 131).
  */
 // src/internal/parse.ts
 var SHAPE_KEYWORDS = {

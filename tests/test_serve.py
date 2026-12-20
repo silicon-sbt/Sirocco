@@ -10,8 +10,8 @@ from contextlib import ExitStack
 from unittest import mock
 
 from tests._util import make_profile_yaml
-from aegis import config as config_mod
-from aegis import serve
+from sirocco import config as config_mod
+from sirocco import serve
 
 
 class AppTestBase(unittest.TestCase):

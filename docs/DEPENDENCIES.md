@@ -1,6 +1,6 @@
 # 依赖与版本
 
-本文列出 Aegis 运行、打包与开发用到的组件及版本；许可条款见 [THIRD_PARTY.md](../THIRD_PARTY.md)。版本以仓库内的 `requirements.txt`、`core/VERSION`、`shell/src-tauri/Cargo.lock` 与安装包实际打包为准。
+本文列出 Sirocco 运行、打包与开发用到的组件及版本；许可条款见 [THIRD_PARTY.md](../THIRD_PARTY.md)。版本以仓库内的 `requirements.txt`、`core/VERSION`、`shell/src-tauri/Cargo.lock` 与安装包实际打包为准。
 
 ## 1. 运行时（安装包 / 便携版内置）
 
@@ -13,9 +13,9 @@
 | meta-rules-dat（geodata） | 随 mihomo v1.19.35 发布包 | `Country.mmdb`、`geoip.dat`、`geosite.dat`、`ASN.mmdb` | GPL-3.0 | `core/` |
 | qrcode-generator | **1.4.4** | 订阅分享二维码（本地生成 SVG） | MIT | `ui/qrcode.js`（内嵌，保留许可头） |
 | hyperellipse | **1.0.5** | CSS `corner-shape` polyfill（旧 WebView2 / 浏览器连续曲率圆角） | MIT | `ui/vendor/hyperellipse.js`（内嵌，保留许可） |
-| Tauri 2 | **2.13.1**（`tauri-build` 2.8.1；CLI `^2.1.0`） | 桌面壳：原生窗口、拉起后端、退出清理 | Apache-2.0 OR MIT | `Aegis.exe`（编译产物） |
+| Tauri 2 | **2.13.1**（`tauri-build` 2.8.1；CLI `^2.1.0`） | 桌面壳：原生窗口、拉起后端、退出清理 | Apache-2.0 OR MIT | `Sirocco.exe`（编译产物） |
 | WebView2 Runtime | 系统 Evergreen | Tauri 界面渲染 | Microsoft 许可 | **外部前置**，不随包分发 |
-| Aegis 后端 / UI / 脚本 | 0.1.0 | 本项目 | GPL-3.0 | 随包 |
+| Sirocco 后端 / UI / 脚本 | 0.2.0 | 本项目 | GPL-3.0 | 随包 |
 
 > 安装包 / 便携版已内置 Python 运行时与 scapy / PyYAML，**用户无需安装 Python**。内置运行时的 Python 许可文件随 `runtime/python/LICENSE.txt` 分发，各 pip 包的 `*.dist-info` 保留在 `site-packages` 内。
 
@@ -23,9 +23,9 @@
 
 | 组件 | 说明 |
 | --- | --- |
-| **Npcap** | Windows 抓包 / 注入驱动与库（<https://npcap.com/>）。许可为 Npcap 专有 EULA；免费版有安装台数限制，再分发 / 静默部署 / 超额度需 OEM 许可，因此 **不随 Aegis 分发**。用户可随 Wireshark 勾选安装或从官网下载；安装器会检测并提示。 |
+| **Npcap** | Windows 抓包 / 注入驱动与库（<https://npcap.com/>）。许可为 Npcap 专有 EULA；免费版有安装台数限制，再分发 / 静默部署 / 超额度需 OEM 许可，因此 **不随 Sirocco 分发**。用户可随 Wireshark 勾选安装或从官网下载；安装器会检测并提示。 |
 | **WebView2 Runtime** | Windows 11 通常自带；Windows 10 缺失时安装器会提示下载：<https://developer.microsoft.com/microsoft-edge/webview2/>。 |
-| **代理订阅 / 节点** | 用户自备的 Clash 订阅（URL / YAML）或 Clash Verge 现有配置；Aegis 不提供节点。 |
+| **代理订阅 / 节点** | 用户自备的 Clash 订阅（URL / YAML）或 Clash Verge 现有配置；Sirocco 不提供节点。 |
 | **代理节点出口** | 主机 NAT 类型由节点协议决定（Hysteria2 → A/B；VMess 等 → F），见 [ARCHITECTURE.md](ARCHITECTURE.md) `4.5。 |
 
 ## 3. 源码运行 / 开发 / 构建
@@ -35,29 +35,29 @@
 | Python | **3.10+**（开发机；安装包内置 3.12.10） | 后端与工具；`pip install -r requirements.txt`（`scapy>=2.5`、`pyyaml>=6.0`） |
 | Node.js + npm | 任意现代 LTS | 构建桌面壳（Tauri CLI） |
 | Rust | **1.77+**（stable，MSVC 工具链） | 编译 Tauri 壳（`shell/src-tauri/Cargo.lock` 锁定依赖） |
-| Inno Setup | **6.7.4**（仅构建安装包时使用） | 编译 `installer/Aegis.iss`；只用于生成 Setup.exe，不随产物分发 |
+| Inno Setup | **6.7.4**（仅构建安装包时使用） | 编译 `installer/Sirocco.iss`；只用于生成 Setup.exe，不随产物分发 |
 | Npcap | 与运行时相同 | 开发调试抓帧 / 注入 |
 
 构建入口：
 
 ```powershell
-python aegis.py core --install              # 下载 mihomo + geodata（校验 SHA-256；带镜像回退）
+python sirocco.py core --install              # 下载 mihomo + geodata（校验 SHA-256；带镜像回退）
 pip install -r requirements.txt
-cd shell; npx tauri build --no-bundle; cd ..   # 构建桌面壳 → shell/src-tauri/target/release/aegis-shell.exe
+cd shell; npx tauri build --no-bundle; cd ..   # 构建桌面壳 → shell/src-tauri/target/release/sirocco-shell.exe
 python scripts/build_release.py             # 组装运行时 → 便携 zip + 完整 / lite 安装包
 ```
 
-发布构建脚本会缓存并复用以下内容（默认在 `C:\AegisBuild`）：
+发布构建脚本会缓存并复用以下内容（默认在 `C:\SiroccoBuild`）：
 
 - `cache/python-3.12.10-embed-amd64.zip`（python.org 或华为镜像）与 `cache/wheels/*.whl`（`pip download --platform win_amd64 --python-version 312 --abi cp312` 获取 cp312 轮子）
 - `runtime/python/`（解压后的内置运行时；`python312._pth` 指向 `Lib\site-packages` 与程序根目录）
 - `inno-setup/ISCC.exe`（Inno Setup 6 编译器）与中文语言文件 `ChineseSimplified.isl`
-- 产物输出到 `dist/`：`Aegis-0.1.0-portable.zip`、`Aegis-Setup-0.1.0.exe`、`Aegis-Setup-0.1.0-lite.exe`
+- 产物输出到 `dist/`：`Sirocco-0.2.0-portable.zip`、`Sirocco-Setup-0.2.0.exe`、`Sirocco-Setup-0.2.0-lite.exe`
 
 ## 4. 版本与校验来源
 
 - Python 依赖：`requirements.txt`（`scapy>=2.5`、`pyyaml>=6.0`）；安装包实际为 scapy 2.8.0 / PyYAML 6.0.5。
-- 内核与 geodata：`core/VERSION` 记录 tag、资源名、下载地址与 SHA-256；`aegis.py core --install` 校验后写入。
+- 内核与 geodata：`core/VERSION` 记录 tag、资源名、下载地址与 SHA-256；`sirocco.py core --install` 校验后写入。
 - 前端内嵌库：`ui/qrcode.js`、`ui/vendor/hyperellipse.js` 顶部保留原版权与许可；`ui/vendor/hyperellipse.LICENSE` 为完整 MIT 文本。
 - Rust 依赖：`shell/src-tauri/Cargo.lock`；许可证以各 crate 元数据为准。
 - 第三方许可与合规提示（含 **scapy GPL-2.0-only 与 GPL-3.0 的兼容性说明**）：[THIRD_PARTY.md](../THIRD_PARTY.md)。
@@ -66,4 +66,4 @@ python scripts/build_release.py             # 组装运行时 → 便携 zip + �
 
 - 本项目整体 **GPL-3.0**；mihomo / meta-rules-dat 为 **GPL-3.0**；scapy 为 **GPL-2.0-only**（与 GPL-3.0 组合作品的兼容性存在争议，详见 THIRD_PARTY）；PyYAML、qrcode-generator、hyperellipse 为 **MIT**；Tauri 2 为 **Apache-2.0 OR MIT**；Npcap 为专有许可、**不随包分发**。
 - 安装包内包含 mihomo 与 geodata 时，适用其 GPL-3.0 条款；lite 安装包不含内核，首次启动时在线下载。
-- 安装包**未做代码签名**；发布产物与 SHA-256 见 [Releases](https://github.com/silicon-sbt/Aegis/releases/tag/v0.1.0)。
+- 安装包**未做代码签名**；发布产物与 SHA-256 见 [Releases](https://github.com/silicon-sbt/Sirocco/releases/tag/v0.2.0)。

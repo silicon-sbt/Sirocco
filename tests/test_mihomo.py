@@ -10,7 +10,7 @@ from unittest import mock
 import yaml
 
 from tests._util import make_profile_yaml
-from aegis import mihomo
+from sirocco import mihomo
 
 
 def _resolved(tmp, profile):

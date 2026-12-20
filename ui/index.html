@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Aegis · 主机加速器</title>
+<title>Sirocco · 主机加速器</title>
 <link rel="stylesheet" href="app.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
     <div class="brand">
       <div class="brand-logo">A</div>
       <div class="brand-text">
-        <div class="brand-name">Aegis</div>
+        <div class="brand-name">Sirocco</div>
         <div class="brand-sub">主机加速器</div>
       </div>
     </div>
@@ -56,7 +56,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
         <span id="theme-label">切换外观</span>
       </button>
-      <div class="ver">v0.1.0 · GPL-3.0</div>
+      <div class="ver">v0.2.0 · GPL-3.0</div>
     </div>
   </aside>
 
@@ -401,7 +401,7 @@
           <tr><th>socks 入口</th><td class="mono" id="s-socks">—</td></tr>
           <tr><th>mihomo 控制口</th><td class="mono" id="s-ctrl">—</td></tr>
         </table>
-        <p class="hint">配置文件：config.yaml（订阅与凭据不入库）。命令行等价操作：<code>python aegis.py start|stop|status|node</code></p>
+        <p class="hint">配置文件：config.yaml（订阅与凭据不入库）。命令行等价操作：<code>python sirocco.py start|stop|status|node</code></p>
         <div class="row" style="margin-top:12px">
           <button class="btn btn-outline btn-sm" id="btn-show-setup">重新运行首次设置</button>
         </div>
@@ -415,7 +415,7 @@
           <tr><th>geodata</th><td id="s-geodata">—</td></tr>
           <tr><th>Npcap</th><td id="s-npcap">—</td></tr>
         </table>
-        <p class="hint">更换订阅：上面的「首次设置」第 3 步，或命令行 <code>python aegis.py sub &lt;url|本地yaml&gt;</code>。内核可运行 <code>python aegis.py core --install</code> 下载到 core/。</p>
+        <p class="hint">更换订阅：上面的「首次设置」第 3 步，或命令行 <code>python sirocco.py sub &lt;url|本地yaml&gt;</code>。内核可运行 <code>python sirocco.py core --install</code> 下载到 core/。</p>
       </div>
       <div class="panel">
         <div class="panel-head"><div class="panel-title">系统信息</div></div>
@@ -498,7 +498,7 @@
       <div class="scan-thead"><span>当前ip</span><span>MAC</span><span></span></div>
       <div class="scan-body" id="scan-body"></div>
     </div>
-    <p class="hint" id="scan-hint">扫描当前局域网内的所有设备（ARP 约 2 秒 + ARP 缓存；DHCP 模式再被动监听 10 秒，期间重连 WiFi 的主机也会出现）。点「添加」把设备加入主机列表，已添加的按钮变成「取消」，再点一下移出；路由器 / 本机不可添加。每台主机会自动分配一个 .200–.250 的 IP（扫描到的当前 IP 在保留段且空闲时沿用），主机卡片里可以删除。设备若还拿着路由器旧 IP（如手机 .102）：请在手机 WiFi 设置里「忘记此网络」再重连——清掉旧租约后手机会重新 DISCOVER，Aegis 的 OFFER 比路由器快，能拿到分配的 .200–.250；只关开 WiFi 不够：手机会先请求旧 IP，路由器 ACK 比我们的 NAK 快约 0.5ms。</p>
+    <p class="hint" id="scan-hint">扫描当前局域网内的所有设备（ARP 约 2 秒 + ARP 缓存；DHCP 模式再被动监听 10 秒，期间重连 WiFi 的主机也会出现）。点「添加」把设备加入主机列表，已添加的按钮变成「取消」，再点一下移出；路由器 / 本机不可添加。每台主机会自动分配一个 .200–.250 的 IP（扫描到的当前 IP 在保留段且空闲时沿用），主机卡片里可以删除。设备若还拿着路由器旧 IP（如手机 .102）：请在手机 WiFi 设置里「忘记此网络」再重连——清掉旧租约后手机会重新 DISCOVER，Sirocco 的 OFFER 比路由器快，能拿到分配的 .200–.250；只关开 WiFi 不够：手机会先请求旧 IP，路由器 ACK 比我们的 NAK 快约 0.5ms。</p>
     <div class="modal-foot">
       <div class="spacer"></div>
       <button class="btn btn-outline btn-sm" id="btn-scan-again">重新扫描</button>

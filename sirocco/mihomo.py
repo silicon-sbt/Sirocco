@@ -18,7 +18,7 @@ UA = "clash-verge/v2.0.0"
 
 def _load_profile(src):
     if not src or src == "auto":
-        raise RuntimeError("没有可用的订阅 profile：请导入订阅（界面「首次设置」或 python aegis.py sub <url|文件>）")
+        raise RuntimeError("没有可用的订阅 profile：请导入订阅（界面「首次设置」或 python sirocco.py sub <url|文件>）")
     if src.startswith("http://") or src.startswith("https://"):
         req = urllib.request.Request(src, headers={"User-Agent": UA, "Accept": "*/*"})
         with urllib.request.urlopen(req, timeout=30) as r:

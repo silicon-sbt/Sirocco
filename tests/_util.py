@@ -9,7 +9,7 @@ if ROOT not in sys.path:
 
 
 def load_tool_module(relpath, extra_sys_path=None):
-    """按文件路径加载 tools/ 下的脚本（它们不在 aegis 包里）。"""
+    """按文件路径加载 tools/ 下的脚本（它们不在 sirocco 包里）。"""
     path = os.path.join(ROOT, relpath)
     name = "tool_" + relpath.replace("/", "_").replace("\\", "_").replace(".", "_").replace("-", "_")
     spec = importlib.util.spec_from_file_location(name, path)

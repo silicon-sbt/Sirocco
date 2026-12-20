@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-r"""构建 Aegis 发布包：自包含便携版 zip + 安装包 exe（完整 / 精简）。
+r"""构建 Sirocco 发布包：自包含便携版 zip + 安装包 exe（完整 / 精简）。
 
 做的事情：
   1. 复用 / 下载 Python 3.12 embeddable 运行时（内置 scapy + PyYAML，用户无需装 Python）
-  2. 把 Aegis.exe（Tauri 壳）+ 后端 + ui + core（mihomo + geodata）+ runtime 组装成 stage
+  2. 把 Sirocco.exe（Tauri 壳）+ 后端 + ui + core（mihomo + geodata）+ runtime 组装成 stage
   3. 打便携版 zip（含 core，离线可用）
   4. 用 Inno Setup 编译两个安装包：
-       - Aegis-Setup-<ver>.exe       完整：含 core，离线可用
-       - Aegis-Setup-<ver>-lite.exe  精简：不含 core，首次启动按「首次设置」在线下载内核
+       - Sirocco-Setup-<ver>.exe       完整：含 core，离线可用
+       - Sirocco-Setup-<ver>-lite.exe  精简：不含 core，首次启动按「首次设置」在线下载内核
   5. 产物复制到 dist/
 
 前置：
   - 已构建桌面壳：cd shell && npx tauri build --no-bundle
-  - 已准备 core/：python aegis.py core --install
+  - 已准备 core/：python sirocco.py core --install
   - Inno Setup 6 编译器 ISCC.exe（--iscc 指定，或自动查找常见位置）
   - 首次运行会联网下载 Python embeddable（华为镜像 / python.org）和 scapy、pyyaml 的 wheel；
     之后走缓存。
 
 用法：
   python scripts/build_release.py
-  python scripts/build_release.py --build-dir C:\AegisBuild --iscc C:\AegisBuild\inno-setup\ISCC.exe
+  python scripts/build_release.py --build-dir C:\SiroccoBuild --iscc C:\SiroccoBuild\inno-setup\ISCC.exe
   python scripts/build_release.py --no-lite
 """
 import argparse
@@ -35,20 +35,21 @@ import urllib.request
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PY_VERSION = "3.12.10"
 PY_ZIP = "python-%s-embed-amd64.zip" % PY_VERSION
 PY_URLS = [
     "https://mirrors.huaweicloud.com/python/%s/%s" % (PY_VERSION, PY_ZIP),
     "https://www.python.org/ftp/python/%s/%s" % (PY_VERSION, PY_ZIP),
 ]
-SHELL_EXE = os.path.join(ROOT, "shell", "src-tauri", "target", "release", "aegis-shell.exe")
+SHELL_EXE = os.path.join(ROOT, "shell", "src-tauri", "target", "release", "sirocco-shell.exe")
 CORE_FILES = ["mihomo.exe", "Country.mmdb", "geoip.dat", "geosite.dat", "ASN.mmdb"]
 CORE_REQUIRED = ["mihomo.exe", "Country.mmdb", "geoip.dat", "geosite.dat"]
-APP_FILES = ["aegis.py", "config.example.yaml", "README.md", "LICENSE", "THIRD_PARTY.md", "启动.bat"]
-APP_DIRS = ["aegis", "ui"]
+APP_FILES = ["sirocco.py", "config.example.yaml", "README.md", "LICENSE", "THIRD_PARTY.md", "启动.bat"]
+APP_DIRS = ["sirocco", "ui"]
 TOOL_FILES = [
     "tools/datapath/gateway_relay5.py",
+    "tools/datapath/fastwire.py",
     "tools/dhcp-race/dhcp_racer_fast.py",
 ]
 SKIP_DIRS = {"__pycache__", ".pytest_cache"}
@@ -63,7 +64,7 @@ def download(urls, dest, min_size=1000):
         try:
             log("download " + url)
             tmp = dest + ".part"
-            req = urllib.request.Request(url, headers={"User-Agent": "Aegis-build"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Sirocco-build"})
             with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
                 shutil.copyfileobj(r, f)
             if os.path.getsize(tmp) < min_size:
@@ -133,7 +134,7 @@ def stage_app(stage_dir, runtime_dir, include_core=True):
     if os.path.isdir(stage_dir):
         shutil.rmtree(stage_dir)
     os.makedirs(stage_dir)
-    shutil.copy2(SHELL_EXE, os.path.join(stage_dir, "Aegis.exe"))
+    shutil.copy2(SHELL_EXE, os.path.join(stage_dir, "Sirocco.exe"))
     for rel in APP_FILES:
         src = os.path.join(ROOT, rel)
         if not os.path.exists(src):
@@ -153,11 +154,11 @@ def stage_app(stage_dir, runtime_dir, include_core=True):
             src = os.path.join(ROOT, "core", name)
             if not os.path.exists(src):
                 if name in CORE_REQUIRED:
-                    raise RuntimeError("core/ 缺少 %s；先执行: python aegis.py core --install" % name)
+                    raise RuntimeError("core/ 缺少 %s；先执行: python sirocco.py core --install" % name)
                 continue
             shutil.copy2(src, os.path.join(core_dst, name))
     manifest = {
-        "name": "Aegis",
+        "name": "Sirocco",
         "version": VERSION,
         "built_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "runtime": "python-%s-embed-amd64 (+scapy, pyyaml)" % PY_VERSION,
@@ -171,11 +172,11 @@ def stage_app(stage_dir, runtime_dir, include_core=True):
 
 
 def test_bundled_backend(stage_dir):
-    """确认内置 Python 能 import scapy/pyyaml/aegis（不启动服务）。"""
+    """确认内置 Python 能 import scapy/pyyaml/sirocco（不启动服务）。"""
     exe = os.path.join(stage_dir, "runtime", "python", "python.exe")
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
-    p = subprocess.run([exe, "-c", "import scapy, yaml, aegis; print('runtime-ok', scapy.__version__, yaml.__version__)"],
+    p = subprocess.run([exe, "-c", "import scapy, yaml, sirocco; print('runtime-ok', scapy.__version__, yaml.__version__)"],
                        cwd=stage_dir, capture_output=True, timeout=60, env=env)
     out = (p.stdout or b"").decode("utf-8", "ignore").strip()
     err = (p.stderr or b"").decode("utf-8", "ignore").strip()
@@ -203,7 +204,7 @@ def find_iscc(arg):
     if arg:
         cands.append(arg)
     cands += [
-        r"C:\AegisBuild\inno-setup\ISCC.exe",
+        r"C:\SiroccoBuild\inno-setup\ISCC.exe",
         r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
         r"C:\Program Files\Inno Setup 6\ISCC.exe",
         r"C:\Users\A\AppData\Local\Programs\Inno Setup 6\ISCC.exe",
@@ -218,7 +219,7 @@ def find_iscc(arg):
 
 def build_installer(iscc, stage_dir, output_dir, setup_name, icon_file):
     os.makedirs(output_dir, exist_ok=True)
-    iss = os.path.join(ROOT, "installer", "Aegis.iss")
+    iss = os.path.join(ROOT, "installer", "Sirocco.iss")
     cmd = [iscc, "/Qp", "/DStage=" + stage_dir, "/DVersion=" + VERSION,
            "/DOutputDir=" + output_dir, "/DSetupName=" + setup_name, "/DIconFile=" + icon_file, iss]
     log("ISCC " + setup_name)
@@ -244,13 +245,13 @@ def dir_size(path):
 
 def main():
     global VERSION
-    ap = argparse.ArgumentParser(description="构建 Aegis 发布包")
+    ap = argparse.ArgumentParser(description="构建 Sirocco 发布包")
     ap.add_argument("--version", default=VERSION)
-    ap.add_argument("--build-dir", default=r"C:\AegisBuild", help="构建目录（必须纯 ASCII，Inno 要求）")
+    ap.add_argument("--build-dir", default=r"C:\SiroccoBuild", help="构建目录（必须纯 ASCII，Inno 要求）")
     ap.add_argument("--iscc", default="", help="ISCC.exe 路径")
     ap.add_argument("--no-lite", action="store_true", help="不构建精简安装包（不含内核）")
     ap.add_argument("--no-zip", action="store_true", help="不打便携版 zip")
-    ap.add_argument("--keep-stage", action="store_true", help="把完整 stage 复制到 dist/Aegis-<ver>-portable/")
+    ap.add_argument("--keep-stage", action="store_true", help="把完整 stage 复制到 dist/Sirocco-<ver>-portable/")
     args = ap.parse_args()
     VERSION = args.version
 
@@ -258,7 +259,7 @@ def main():
         raise RuntimeError("找不到桌面壳：%s（先 cd shell; npx tauri build --no-bundle）" % SHELL_EXE)
     for name in CORE_REQUIRED:
         if not os.path.exists(os.path.join(ROOT, "core", name)):
-            raise RuntimeError("core/ 缺少 %s；先执行: python aegis.py core --install" % name)
+            raise RuntimeError("core/ 缺少 %s；先执行: python sirocco.py core --install" % name)
     build_dir = os.path.abspath(args.build_dir)
     if any(ord(c) > 127 for c in build_dir):
         raise RuntimeError("--build-dir 必须是纯 ASCII 路径（Inno Setup 限制）：%s" % build_dir)
@@ -283,17 +284,17 @@ def main():
 
     results = {}
     if not args.no_zip:
-        zpath = os.path.join(dist, "Aegis-%s-portable.zip" % VERSION)
-        zip_dir(stage_full, zpath, "Aegis-%s-portable" % VERSION)
+        zpath = os.path.join(dist, "Sirocco-%s-portable.zip" % VERSION)
+        zip_dir(stage_full, zpath, "Sirocco-%s-portable" % VERSION)
         results["portable_zip"] = zpath
     if args.keep_stage:
-        folder = os.path.join(dist, "Aegis-%s-portable" % VERSION)
+        folder = os.path.join(dist, "Sirocco-%s-portable" % VERSION)
         if os.path.isdir(folder):
             shutil.rmtree(folder)
         shutil.copytree(stage_full, folder)
 
     out_dir = os.path.join(build_dir, "out")
-    setup_full = build_installer(iscc, stage_full, out_dir, "Aegis-Setup-%s" % VERSION, icon_file)
+    setup_full = build_installer(iscc, stage_full, out_dir, "Sirocco-Setup-%s" % VERSION, icon_file)
     dst_full = os.path.join(dist, os.path.basename(setup_full))
     shutil.copy2(setup_full, dst_full)
     results["setup_full"] = dst_full
@@ -301,7 +302,7 @@ def main():
     if not args.no_lite:
         stage_lite = stage_app(os.path.join(build_dir, "stage-lite"), runtime_dir, include_core=False)
         test_bundled_backend(stage_lite)
-        setup_lite = build_installer(iscc, stage_lite, out_dir, "Aegis-Setup-%s-lite" % VERSION, icon_file)
+        setup_lite = build_installer(iscc, stage_lite, out_dir, "Sirocco-Setup-%s-lite" % VERSION, icon_file)
         dst_lite = os.path.join(dist, os.path.basename(setup_lite))
         shutil.copy2(setup_lite, dst_lite)
         results["setup_lite"] = dst_lite

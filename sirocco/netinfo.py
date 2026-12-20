@@ -343,7 +343,7 @@ def _tun_routes():
 
 
 def detect_conflicts(dns_upstream="223.5.5.5"):
-    """只读：实时检测会劫持 Aegis 的冲突（TUN/fake-ip DNS；系统代理只记录不报警）。
+    """只读：实时检测会劫持 Sirocco 的冲突（TUN/fake-ip DNS；系统代理只记录不报警）。
     整个检测约 0.1s（DNS 查询 + route print + 注册表），可每 2 秒轮询。"""
     info = {"dns_hijack": False, "fake_answers": [], "sample": "", "system_proxy": "",
             "tun_adapters": [], "warnings": []}
@@ -381,8 +381,8 @@ def detect_conflicts(dns_upstream="223.5.5.5"):
         info["sample"] = sample
     w = []
     # 只有 TUN / fake-ip DNS 才是硬冲突：它会抢走默认路由并把 DNS 变成假 IP。
-    # 单纯「系统代理」（WinINET 127.0.0.1:7897）不影响 Aegis 的原始套接字 / mihomo / relay，
-    # 完全可以和 Clash Verge 共存（PC 应用走 Verge，主机走 Aegis），所以不再报警要求关闭。
+    # 单纯「系统代理」（WinINET 127.0.0.1:7897）不影响 Sirocco 的原始套接字 / mihomo / relay，
+    # 完全可以和 Clash Verge 共存（PC 应用走 Verge，主机走 Sirocco），所以不再报警要求关闭。
     if info["dns_hijack"] or info["tun_adapters"]:
         extra = ""
         if info["tun_adapters"]:
@@ -391,7 +391,7 @@ def detect_conflicts(dns_upstream="223.5.5.5"):
         proxy_note = ""
         if info["system_proxy"]:
             proxy_note = "注意：当前系统代理（%s）与 TUN 同时开着——两者是两个独立开关，切到系统代理不会自动关 TUN。" % info["system_proxy"]
-        w.append("检测到 TUN / fake-ip DNS 冲突%s%s。%s这会让 Aegis 的中继 DNS 拿到假 IP，主机无法联网（Switch 2110-3131）。只需要关闭 Clash Verge 的「TUN 模式」——Verge 可以继续开着，系统代理可保留（PC 应用走 Verge、主机走 Aegis，互不影响），不必退出 Verge；关 TUN 后把 DNS 上游改回 223.5.5.5 并切回 Hysteria2 即可。若必须保留 TUN，临时绕过：DNS 上游填路由器 192.168.0.1 + VMess 节点（NAT 会变 F）。" % (sample_txt, extra, proxy_note))
+        w.append("检测到 TUN / fake-ip DNS 冲突%s%s。%s这会让 Sirocco 的中继 DNS 拿到假 IP，主机无法联网（Switch 2110-3131）。只需要关闭 Clash Verge 的「TUN 模式」——Verge 可以继续开着，系统代理可保留（PC 应用走 Verge、主机走 Sirocco，互不影响），不必退出 Verge；关 TUN 后把 DNS 上游改回 223.5.5.5 并切回 Hysteria2 即可。若必须保留 TUN，临时绕过：DNS 上游填路由器 192.168.0.1 + VMess 节点（NAT 会变 F）。" % (sample_txt, extra, proxy_note))
     info["warnings"] = w
     return info
 

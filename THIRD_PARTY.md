@@ -1,10 +1,10 @@
 # 第三方组件与许可
 
-Aegis 主机加速器整体以 **GNU General Public License v3.0** 发布，完整条款见 [LICENSE](LICENSE)。本文件列出项目使用或交互的第三方组件及其许可；随仓库分发的第三方文件保留原版权与许可声明。依赖版本、打包位置与构建工具见 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)，系统架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+Sirocco 主机加速器整体以 **GNU General Public License v3.0** 发布，完整条款见 [LICENSE](LICENSE)。本文件列出项目使用或交互的第三方组件及其许可；随仓库分发的第三方文件保留原版权与许可声明。依赖版本、打包位置与构建工具见 [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)，系统架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 | 组件 | 用途 | 许可证 | 分发方式 |
 | --- | --- | --- | --- |
-| **mihomo**（MetaCubeX） | 代理内核；独立边车进程（socks5 入站 + 控制口 API），不链接其代码 | **GPL-3.0** | 不随仓库分发；运行时由 `python aegis.py core --install` 或界面首次设置从官方发布下载到 `core/` |
+| **mihomo**（MetaCubeX） | 代理内核；独立边车进程（socks5 入站 + 控制口 API），不链接其代码 | **GPL-3.0** | 不随仓库分发；运行时由 `python sirocco.py core --install` 或界面首次设置从官方发布下载到 `core/` |
 | **meta-rules-dat**（geodata） | mihomo 的 GeoIP / GeoSite 规则数据（`Country.mmdb`、`geoip.dat`、`geosite.dat`，可选 `ASN.mmdb`） | **GPL-3.0** | 同上，下载到 `core/`，不进入仓库 |
 | **scapy**（`scapy>=2.5`） | 构造 / 解析以太网、IP、TCP/UDP、DHCP、ARP 帧，经 Npcap 抓帧与注入 | **GPL-2.0-only** | 不随仓库分发；`pip install -r requirements.txt` 从 PyPI 安装（安装包内置运行时中包含） |
 | **PyYAML**（`pyyaml>=6.0`） | 读写 `config.yaml`、Clash 订阅 YAML 与边车配置 | **MIT** | 不随仓库分发；PyPI 安装（安装包内置运行时中包含） |

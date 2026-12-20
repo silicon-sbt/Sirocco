@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from aegis import corefetch
-from aegis import config as config_mod
+from sirocco import corefetch
+from sirocco import config as config_mod
 
 
 class PickAssetTest(unittest.TestCase):
@@ -136,7 +136,7 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(corefetch._candidate_urls("https://example.com/a.zip"), ["https://example.com/a.zip"])
 
     def test_env_override(self):
-        with mock.patch.dict(os.environ, {"AEGIS_GH_PROXY": "https://m1.example/,https://m2.example"}):
+        with mock.patch.dict(os.environ, {"SIROCCO_GH_PROXY": "https://m1.example/,https://m2.example"}):
             urls = corefetch._candidate_urls("https://github.com/a/b.zip")
         self.assertEqual(urls[1:], [
             "https://m1.example/https://github.com/a/b.zip",

@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from aegis import netinfo
+from sirocco import netinfo
 
 
 class MacTest(unittest.TestCase):
@@ -91,7 +91,7 @@ class ProbeHostsTest(unittest.TestCase):
 
     def test_arp_table_runs_hidden_no_console_window(self):
         # pythonw 下不带 CREATE_NO_WINDOW 会新开 arp.exe 黑框抢前台（2s 轮询 = 应用一直在跳）
-        from aegis import proc
+        from sirocco import proc
         fake = mock.Mock(stdout=b"")
         with mock.patch.object(netinfo.subprocess, "run", return_value=fake) as run:
             netinfo.arp_table()
@@ -102,7 +102,7 @@ class ProbeHostsTest(unittest.TestCase):
         self.assertEqual(run.call_args.args[0], ["arp", "-a"])
 
     def test_tun_routes_runs_hidden_no_console_window(self):
-        from aegis import proc
+        from sirocco import proc
         fake = mock.Mock(stdout=b"")
         with mock.patch.object(netinfo.subprocess, "run", return_value=fake) as run:
             netinfo._tun_routes()
@@ -299,7 +299,7 @@ class ConflictDetectTest(unittest.TestCase):
         self.assertEqual(info["warnings"], [])
 
     def test_system_proxy_only_is_not_a_conflict(self):
-        # 系统代理只影响 WinINET 应用；Aegis 走原始套接字，可与 Clash Verge 系统代理模式共存 → 不报警
+        # 系统代理只影响 WinINET 应用；Sirocco 走原始套接字，可与 Clash Verge 系统代理模式共存 → 不报警
         with mock.patch.object(netinfo, "dns_a_query", return_value=["111.45.11.5"]), \
              mock.patch.object(netinfo, "_tun_routes", return_value=[]), \
              mock.patch.object(netinfo, "_system_proxy", return_value="127.0.0.1:7897"):

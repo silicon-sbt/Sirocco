@@ -1,4 +1,4 @@
-"""Aegis —— 主机加速器（Switch/PS/Xbox 零配置加速）。
+"""Sirocco —— 主机加速器（Switch/PS/Xbox 零配置加速）。
 
 模块划分：
   config        配置读写、自动探测、内核/订阅来源查找
@@ -11,4 +11,4 @@
   proc          无控制台窗口的子进程封装
   topology      同局域网旁路由 / 热点（预留）
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"

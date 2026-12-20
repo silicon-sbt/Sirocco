@@ -2,7 +2,7 @@ import socket
 import struct
 import unittest
 
-from aegis import natcheck
+from sirocco import natcheck
 
 
 def _xor_attr(ip, port):
