@@ -87,7 +87,7 @@ body {
   width: 34px; height: 34px; border-radius: var(--r-sm);
   background: linear-gradient(150deg, #2a2d34, #101114);
   color: #fff; display: grid; place-items: center;
-  font-weight: 700; font-size: 17px; letter-spacing: .5px;
+  font-weight: 800; font-style: italic; font-size: 17px; letter-spacing: .5px;
   border: 1px solid #33353c;
 }
 .brand-name { font-weight: 650; font-size: 15px; letter-spacing: .2px; }

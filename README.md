@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="shell/src-tauri/icons/128x128@2x.png" width="96" alt="Sirocco logo" />
+</p>
+
 # Sirocco · 主机加速器
 
 [![CI](https://github.com/silicon-sbt/Sirocco/actions/workflows/ci.yml/badge.svg)](https://github.com/silicon-sbt/Sirocco/actions/workflows/ci.yml)

@@ -44,3 +44,8 @@ Thumbs.db
 /scripts/spike/
 /QQ*.png
 /SiroccoBuild/
+
+# 工具/环境在仓库里留下的状态目录（勿入库）
+/.local/
+/%SystemDrive%/
+
