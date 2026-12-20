@@ -54,6 +54,9 @@ MIN_WND = 16384
 MAX_WND = 512 * 1024
 MAX_CWND = 512 * 1024
 INIT_CWND = 8 * 1460
+# 慢启动闸门：128*1460(186KB) 在 ~40ms RTT 时只够 ~37Mbps，随后 Reno 每 RTT 才 +1 MSS
+# （60 档要爬好几秒）。给到 ~300KB（≈60Mbps×40ms 的 BDP）再转拥塞避免。
+INIT_SSTHRESH = 300 * 1024
 # 本端向主机通告的接收窗口（主机上传方向）。旧值沿用 scapy 默认 8192：
 # 在 WiFi 上 RTT ~10ms 时 8KB/10ms ≈ 6 Mbps，正是上传只有 4.5 Mbps 的元凶之一。
 # 不协商 WScale 时窗口字段上限 65535，这里直接拉满。
@@ -348,7 +351,7 @@ class Conn:
         # WiFi link at once and lose a third of it (measured: 1344 retransmits on
         # a 4 MB transfer). Standard slow start / congestion avoidance instead.
         self.cwnd = float(INIT_CWND)
-        self.ssthresh = float(128 * 1460)
+        self.ssthresh = float(INIT_SSTHRESH)
 
 
 class UdpFlow:
@@ -969,8 +972,9 @@ def main():
                 for c in list(conns.values()):
                     if c.closed:
                         continue
-                    log("CONN %s:%d inflight=%d wnd=%d cwnd=%d rto=%.2f up=%d down=%d rexmit=%d q=%d" % (
+                    log("CONN %s:%d inflight=%d wnd=%d cwnd=%d rto=%.2f srtt=%s up=%d down=%d rexmit=%d q=%d" % (
                         c.client[0], c.client[1], c.inflight, c.wnd, int(c.cwnd), c.rto,
+                        ("%.3f" % c.srtt) if c.srtt is not None else "?",
                         c.bytes_up, c.bytes_down, c.retransmits, c.to_up.qsize()))
             except Exception:
                 pass

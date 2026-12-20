@@ -84,9 +84,9 @@ class PacerTest(unittest.TestCase):
 class ConnInitTest(unittest.TestCase):
     def test_initial_state(self):
         c = relay.Conn("192.168.0.240", 50000, "1.2.3.4", 443, 1000, 2000, 65535, 0)
-        self.assertEqual(c.cwnd, 8 * 1460)
+        self.assertEqual(c.cwnd, relay.INIT_CWND)
         self.assertEqual(c.rto, 1.0)
-        self.assertEqual(c.ssthresh, 128 * 1460)
+        self.assertEqual(c.ssthresh, relay.INIT_SSTHRESH)
         self.assertEqual(c.wnd, 65535)
         self.assertEqual(c.unacked, [])
         self.assertFalse(c.closed)
