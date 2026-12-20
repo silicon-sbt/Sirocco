@@ -48,14 +48,14 @@ UDP_IDLE = 90.0
 MAX_IP_PAYLOAD = 1472
 BASE_RTO = 1.0   # initial RTO; refined from measured RTT (Karn: only on clean segments)
 MAX_RTO = 3.0
-MIN_RTO = 1.00   # RFC 6298 建议下限 1s；2.4G WiFi + 主机省电的延迟 ACK 可到几百 ms，0.3s 会假超时
+MIN_RTO = 1.00   # RFC 6298 建议下限 1s；WiFi + 主机省电的延迟 ACK 可到几百 ms，0.3s 会假超时
 REXMIT_TICK = 0.05
 MIN_WND = 16384
 MAX_WND = 512 * 1024
 MAX_CWND = 512 * 1024
 INIT_CWND = 8 * 1460
 # 本端向主机通告的接收窗口（主机上传方向）。旧值沿用 scapy 默认 8192：
-# 在 2.4G WiFi 上 RTT ~10ms 时 8KB/10ms ≈ 6 Mbps，正是上传只有 4.5 Mbps 的元凶之一。
+# 在 WiFi 上 RTT ~10ms 时 8KB/10ms ≈ 6 Mbps，正是上传只有 4.5 Mbps 的元凶之一。
 # 不协商 WScale 时窗口字段上限 65535，这里直接拉满。
 ADV_WINDOW = 65535
 

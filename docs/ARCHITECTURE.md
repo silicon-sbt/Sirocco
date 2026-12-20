@@ -152,7 +152,7 @@ PC 自身流量不经过 Aegis；控制台 / Tauri 壳只负责编排、订阅�
 | 主机侧配置 | 零配置（自动 DHCP）；手动 IP 模式也可用 |
 | Switch Lite 加速 | 公网出口变为节点所在地；NAT 类型 **A**；下载 / 上传 **24.5 / 18.0 Mbps**（注入限速 26；24 档 23.3 / 11.3） |
 | 中继热路径（假主机基准） | 旧 scapy 版 **13.8 Mbps @ 1.02 核**（限速 24/120/不限都一样）→ fastwire 版 **23.7 Mbps @ 0.12 核**（24 档限速打满）、**83.6 Mbps @ 0.87 核**（120 档，100 Mbps 网卡） |
-| 2.4GHz WiFi 上限 | 注入 24 / 26 Mbps：下载 23.3 / 24.5 Mbps，**rexmit = 0**；28 Mbps：rexmit 128、17.8 Mbps → 实测上限 ≈ 25 Mbps（Switch Lite 仅 2.4GHz WiFi；节点到测速源 75 Mbps） |
+| WiFi 链路实测上限 | 注入 24 / 26 Mbps：下载 23.3 / 24.5 Mbps，**rexmit = 0**；28 Mbps：rexmit 128、17.8 Mbps → 当时这条 WiFi 链路约 25 Mbps（节点到测速源 75 Mbps，relay 基准 83.6 Mbps）。注意 Switch Lite **支持 2.4/5 GHz + 802.11 ac**（官方规格、Broadcom BCM4356，与 Switch/OLED 同芯片），25 Mbps 不是主机硬件上限——当时很可能连在 2.4GHz（路由器默认「双频合一」）或 5GHz 信号/信道不匹配 |
 | DHCP 抢答 | 用户态应答约 **0.08 ms**；路由器 DHCP 应答约 18–334 ms；DISCOVER 时 Aegis OFFER 约 0.6 ms、路由器约 1.8 ms |
 | 旧租约迁移 | 路由器 ACK 常快于 NAK；推荐「忘记此网络」触发 DISCOVER（实测 OFFER → ACK 成功拿到 .200） |
 | 多主机 | Switch + 手机同时在线；增删主机只重启中继 / DHCP，mihomo PID 不变 |
