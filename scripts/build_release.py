@@ -37,7 +37,7 @@ import urllib.request
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 PY_VERSION = "3.12.10"
 PY_ZIP = "python-%s-embed-amd64.zip" % PY_VERSION
 PY_URLS = [

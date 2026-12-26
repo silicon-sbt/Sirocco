@@ -85,6 +85,17 @@
     setTimeout(function () { el.remove(); }, ms || 2600);
   }
 
+  // 白名单目标：日志/数据目录、GitHub 下载页、官网下载页（后端 /api/open 也只认这几个）
+  function openTarget(target) {
+    api("/api/open", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: target })
+    }).then(function (r) {
+      if (r && r.error) toast("打开失败：" + r.error, 3500);
+    }).catch(function (e) { toast("打开失败：" + e, 3500); });
+  }
+
   /* ---------------- theme ---------------- */
   var THEME_KEY = "sirocco-theme";
   function applyTheme(t) {
@@ -165,7 +176,7 @@
     }
     if (prevPage && prevPage !== page) animatePageEnter();
     $("page-title").textContent = TITLES[page];
-    if (page === "logs") loadLogs();
+    if (page === "logs") { logForceBottom = true; loadLogs(); }
     if (page === "dashboard") loadNodes();
     if (page === "subscriptions") loadSubs();
     if (page === "dashboard" || page === "connect" || page === "subscriptions" || page === "settings") loadSetup();
@@ -180,11 +191,15 @@
     var running = !!st.running;
     var action = st.action || "";
     var busy = !!action;
-    var actionLabel = ({ starting: "启动中…", stopping: "停止中…", restarting: "重启中…" })[action] || "处理中…";
+    var actionMsg = st.action_message || "";
+    var actionLabel = (({ starting: "启动中", stopping: "停止中", restarting: "重启中" })[action] || "处理中") +
+      (actionMsg ? " · " + actionMsg : "") + "…";
     var pill = $("status-pill");
     pill.classList.toggle("on", running && !busy);
     $("status-text").textContent = busy ? actionLabel : (running ? "加速中" : "已停止");
     $("status-timer").textContent = fmtClock(st.uptime);
+    $("btn-start").textContent = (action === "starting" || action === "restarting") ? "启动中…" : "启动任务";
+    $("btn-stop").textContent = action === "stopping" ? "停止中…" : "停止运行";
 
     $("hero-state").textContent = busy ? actionLabel : (running ? "运行中" : "已停止");
     var comps = (st.components || []).map(function (c) {
@@ -585,8 +600,17 @@
     $("s-python").textContent = sys.python || "—";
     $("s-speed").textContent = sys.link_speed || "—";
     $("s-corever").textContent = (sys.mihomo || "—") + (sys.mihomo_bundled ? "（自带）" : "");
-    $("s-npcap").textContent = s.npcap ? "已安装" : "未安装（必需；去「首次设置」点「一键下载并安装 Npcap」）";
+    $("s-npcap").textContent = s.npcap ? "已安装" : "未安装（必需）";
     $("s-npcap2").textContent = s.npcap ? "已安装" : "未安装";
+    var npJob = s.npcap_job || {};
+    var npBtn = $("btn-install-npcap2");
+    if (npBtn) {
+      npBtn.hidden = !!s.npcap;
+      npBtn.disabled = !!npJob.running;
+      npBtn.textContent = npJob.running ? "正在准备 Npcap 安装包…" : "一键下载并安装";
+    }
+    if ($("s-version")) $("s-version").textContent = s.version ? ("v" + s.version) : "—";
+    if (s.version && $("app-version")) $("app-version").textContent = "v" + s.version + " · GPL-3.0";
     var prof = s.profile || {};
     $("s-profile").textContent = prof.exists ? (prof.source + " · " + modeLabel(prof.mode)) : "未配置";
     var sub = s.subscription || {};
@@ -1329,6 +1353,7 @@
     if (!url) { toast("先粘贴订阅链接"); return; }
     importSub({ subscription: url, restart: true }, "正在下载并导入订阅");
   });
+  $("setup-sub-url").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("btn-import-sub").click(); } });
   $("btn-import-text").addEventListener("click", function () {
     var txt = ($("setup-sub-text").value || "").trim();
     if (!txt) { toast("先粘贴 Clash YAML 内容"); return; }
@@ -1391,9 +1416,11 @@
   }
   $("btn-install-core").addEventListener("click", startCoreInstall);
 
-  function startNpcapInstall() {
-    var btn = $("btn-install-npcap");
-    if (btn.disabled) return;
+  function startNpcapInstall(btnId) {
+    btnId = btnId || "btn-install-npcap";
+    var btn = $(btnId);
+    var idleLabel = btnId === "btn-install-npcap" ? "一键下载并安装 Npcap" : "一键下载并安装";
+    if (!btn || btn.disabled) return;
     btn.disabled = true;
     btn.textContent = "正在准备 Npcap 安装包…";
     toast("正在从 npcap.com 下载官方安装包…", 3000);
@@ -1407,11 +1434,12 @@
       loadSetup(true);
     }).catch(function (e) {
       btn.disabled = false;
-      btn.textContent = "一键下载并安装 Npcap";
+      btn.textContent = idleLabel;
       toast("启动失败：" + e, 4500);
     });
   }
-  $("btn-install-npcap").addEventListener("click", startNpcapInstall);
+  $("btn-install-npcap").addEventListener("click", function () { startNpcapInstall("btn-install-npcap"); });
+  $("btn-install-npcap2").addEventListener("click", function () { startNpcapInstall("btn-install-npcap2"); });
 
   $("btn-discover").addEventListener("click", openScanModal);
   $("btn-discover-dash").addEventListener("click", openScanModal);
@@ -1490,6 +1518,10 @@
     });
   });
   $("btn-setup-refresh").addEventListener("click", function () { loadSetup(true); });
+  $("btn-open-logs").addEventListener("click", function () { openTarget("logs"); });
+  $("btn-open-data").addEventListener("click", function () { openTarget("data"); });
+  $("btn-open-release").addEventListener("click", function () { openTarget("release"); });
+  $("app-version").addEventListener("click", function () { openTarget("release"); });
   $("btn-setup-close").addEventListener("click", function () {
     state.showOnboarding = false;
     if (state.setup) renderSetup(state.setup);
@@ -2376,6 +2408,7 @@
   window.addEventListener("resize", function () { if (!$("sub-ctx").hidden) closeSubCtx(); });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape") return;
+    if (!$("confirm-modal").hidden) { closeConfirm(false); return; }
     if (!$("sub-ctx").hidden) { closeSubCtx(); return; }
     if (!$("qr-modal").hidden) { $("qr-modal").hidden = true; return; }
     if (!$("del-modal").hidden) { state.delPending = null; $("del-modal").hidden = true; return; }
@@ -2383,15 +2416,50 @@
     if (!$("file-modal").hidden && !state.subsBusy) { $("file-modal").hidden = true; return; }
   });
 
+  /* ---------------- confirm modal ---------------- */
+  var confirmPending = null;
+  function confirmAction(title, text, okLabel) {
+    return new Promise(function (resolve) {
+      confirmPending = resolve;
+      $("confirm-title").textContent = title || "确认";
+      $("confirm-text").textContent = text || "";
+      $("confirm-ok").textContent = okLabel || "确定";
+      $("confirm-modal").hidden = false;
+      try { $("confirm-cancel").focus(); } catch (e) {}
+    });
+  }
+  function closeConfirm(ok) {
+    var resolve = confirmPending;
+    confirmPending = null;
+    $("confirm-modal").hidden = true;
+    if (resolve) resolve(!!ok);
+  }
+  $("confirm-ok").addEventListener("click", function () { closeConfirm(true); });
+  $("confirm-cancel").addEventListener("click", function () { closeConfirm(false); });
+  $("confirm-close").addEventListener("click", function () { closeConfirm(false); });
+  $("confirm-modal").addEventListener("click", function (ev) { if (ev.target === $("confirm-modal")) closeConfirm(false); });
+
   /* ---------------- logs ---------------- */
+  var logForceBottom = true;   // 刚进页面 / 切标签时滚到底；平时只在你本来就贴着底部时才跟随
   function loadLogs() {
     api("/api/logs?name=" + state.logName + "&lines=200").then(function (data) {
       var box = $("logbox");
       var lines = data.lines || [];
+      var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 32;
       box.textContent = lines.length ? lines.join("\n") : "（暂无日志）";
-      box.scrollTop = box.scrollHeight;
+      if (atBottom || logForceBottom) {
+        box.scrollTop = box.scrollHeight;
+        logForceBottom = false;
+      }
     }).catch(function () {});
   }
+  $("btn-log-copy").addEventListener("click", function () {
+    var text = ($("logbox").textContent || "").trim();
+    if (!text || text === "读取中…") { toast("暂无日志可复制"); return; }
+    copyText(text).then(function () { toast("已复制当前日志（" + text.split("\n").length + " 行）"); })
+      .catch(function () { toast("复制失败，请手动选择日志文本", 2600); });
+  });
+  $("btn-log-open").addEventListener("click", function () { openTarget("logs"); });
   (function bindLogTabs() {
     var tabs = document.querySelectorAll("#log-tabs .tab");
     for (var i = 0; i < tabs.length; i++) {
@@ -2400,6 +2468,7 @@
         for (var j = 0; j < tabs.length; j++) tabs[j].classList.remove("active");
         btn.classList.add("active");
         state.logName = btn.getAttribute("data-log");
+        logForceBottom = true;
         loadLogs();
       });
     }
@@ -2439,15 +2508,19 @@
   $("btn-start").addEventListener("click", function () { act("start", "启动中"); });
   $("btn-stop").addEventListener("click", function () { act("stop", "停止中"); });
   $("btn-quit").addEventListener("click", function () {
-    act("stop", "正在退出");
-    setTimeout(function () {
-      if (window.__TAURI__ && window.__TAURI__.window) {
-        window.__TAURI__.window.getCurrentWindow().close();
-      } else {
-        toast("已停止加速（浏览器页面无法自行关闭，直接关闭标签页即可）");
-      }
-    }, 1200);
+    confirmAction("退出程序", "会先停止加速，正在使用的主机将断网。确定退出 Sirocco？", "退出").then(function (ok) {
+      if (!ok) return;
+      act("stop", "正在退出");
+      setTimeout(function () {
+        if (window.__TAURI__ && window.__TAURI__.window) {
+          window.__TAURI__.window.getCurrentWindow().close();
+        } else {
+          toast("已停止加速（浏览器页面无法自行关闭，直接关闭标签页即可）");
+        }
+      }, 1200);
+    });
   });
+  $("inject-mbps").addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); $("btn-save-speed").click(); } });
   $("btn-save-speed").addEventListener("click", function () {
     var v = Number($("inject-mbps").value) || 0;
     api("/api/config", {

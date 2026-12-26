@@ -46,7 +46,7 @@ irm https://github.com/silicon-sbt/Sirocco/releases/latest/download/install.ps1 
 - [Sirocco-portable.zip](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip) · 便携版，约 52 MB
 
 > **GitHub 打不开 / 很慢**：在链接前加镜像前缀，如 `https://gh-proxy.com/https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe`；脚本自带 `gh-proxy.com` / `ghproxy.net` / `gh.llkk.cc` 回退，也可 `install.ps1 -Mirror <前缀>`。
-> 脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.1`（指定版本）。
+> 脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.2`（指定版本）。
 
 ### 手动下载 / 旧版本
 

@@ -56,7 +56,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
         <span id="theme-label">切换外观</span>
       </button>
-      <div class="ver">v0.2.1 · GPL-3.0</div>
+      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.2 · GPL-3.0</button>
     </div>
   </aside>
 
@@ -75,7 +75,7 @@
 
     <section class="page active" id="page-dashboard">
       <div class="actionbar top-actions">
-        <button class="btn btn-danger-outline" id="btn-quit">退出程序</button>
+        <button class="btn btn-danger-outline btn-sm" id="btn-quit" title="停止加速并退出 Sirocco（会先确认）">退出程序</button>
         <div class="spacer"></div>
         <button class="btn btn-outline" id="btn-stop">停止运行</button>
         <button class="btn btn-primary" id="btn-start">启动任务</button>
@@ -383,6 +383,13 @@
             <button class="tab" data-log="mihomo">mihomo</button>
           </div>
         </div>
+        <div class="log-tools">
+          <span class="hint" style="margin:0">自动刷新 · 每 2.5 秒 · 最近 200 行（滚到底部时自动跟随）</span>
+          <div class="row">
+            <button class="btn btn-outline btn-sm" id="btn-log-copy">复制日志</button>
+            <button class="btn btn-outline btn-sm" id="btn-log-open">打开日志目录</button>
+          </div>
+        </div>
         <pre class="logbox" id="logbox">读取中…</pre>
       </div>
     </section>
@@ -407,6 +414,8 @@
         <p class="hint">配置文件：config.yaml（订阅与凭据不入库）。命令行等价操作：<code>python sirocco.py start|stop|status|node</code></p>
         <div class="row" style="margin-top:12px">
           <button class="btn btn-outline btn-sm" id="btn-show-setup">重新运行首次设置</button>
+          <button class="btn btn-outline btn-sm" id="btn-open-logs">打开日志目录</button>
+          <button class="btn btn-outline btn-sm" id="btn-open-data">打开数据目录</button>
         </div>
       </div>
       <div class="panel">
@@ -416,9 +425,13 @@
           <tr><th>订阅缓存</th><td id="s-sub">—</td></tr>
           <tr><th>mihomo 内核</th><td id="s-core">—</td></tr>
           <tr><th>geodata</th><td id="s-geodata">—</td></tr>
-          <tr><th>Npcap</th><td id="s-npcap">—</td></tr>
+          <tr><th>Npcap</th><td><span id="s-npcap">—</span> <button class="btn btn-outline btn-sm" id="btn-install-npcap2" hidden>一键下载并安装</button></td></tr>
         </table>
         <p class="hint">更换订阅：上面的「首次设置」第 3 步，或命令行 <code>python sirocco.py sub &lt;url|本地yaml&gt;</code>。内核可运行 <code>python sirocco.py core --install</code> 下载到 core/。</p>
+        <div class="row" style="margin-top:10px">
+          <span class="hint" style="margin:0">当前版本：<span class="mono" id="s-version">—</span></span>
+          <button class="btn btn-outline btn-sm" id="btn-open-release" title="在浏览器打开 GitHub Releases（最新版下载页）">检查更新 / 下载页</button>
+        </div>
       </div>
       <div class="panel">
         <div class="panel-head"><div class="panel-title">系统信息</div></div>
@@ -554,6 +567,21 @@
       <div class="spacer"></div>
       <button class="btn btn-outline btn-sm" id="btn-sub-cancel">取消</button>
       <button class="btn btn-primary btn-sm" id="btn-sub-add">添加</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="confirm-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-head">
+      <div class="modal-title" id="confirm-title">确认</div>
+      <button class="icon-btn" id="confirm-close" title="关闭">×</button>
+    </div>
+    <p class="hint" id="confirm-text" style="margin:0 0 6px">—</p>
+    <div class="modal-foot">
+      <div class="spacer"></div>
+      <button class="btn btn-outline btn-sm" id="confirm-cancel">取消</button>
+      <button class="btn btn-primary btn-sm" id="confirm-ok">确定</button>
     </div>
   </div>
 </div>

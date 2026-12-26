@@ -15,7 +15,7 @@
 | hyperellipse | **1.0.5** | CSS `corner-shape` polyfill（旧 WebView2 / 浏览器连续曲率圆角） | MIT | `ui/vendor/hyperellipse.js`（内嵌，保留许可） |
 | Tauri 2 | **2.13.1**（`tauri-build` 2.8.1；CLI `^2.1.0`） | 桌面壳：原生窗口、拉起后端、退出清理 | Apache-2.0 OR MIT | `Sirocco.exe`（编译产物） |
 | WebView2 Runtime | 系统 Evergreen | Tauri 界面渲染 | Microsoft 许可 | **外部前置**，不随包分发 |
-| Sirocco 后端 / UI / 脚本 | 0.2.1 | 本项目 | GPL-3.0 | 随包 |
+| Sirocco 后端 / UI / 脚本 | 0.2.2 | 本项目 | GPL-3.0 | 随包 |
 
 > 安装包 / 便携版已内置 Python 运行时与 scapy / PyYAML，**用户无需安装 Python**。内置运行时的 Python 许可文件随 `runtime/python/LICENSE.txt` 分发，各 pip 包的 `*.dist-info` 保留在 `site-packages` 内。
 
@@ -52,7 +52,7 @@ python scripts/build_release.py             # 组装运行时 → 便携 zip + �
 - `cache/python-3.12.10-embed-amd64.zip`（python.org 或华为镜像）与 `cache/wheels/*.whl`（`pip download --platform win_amd64 --python-version 312 --abi cp312` 获取 cp312 轮子）
 - `runtime/python/`（解压后的内置运行时；`python312._pth` 指向 `Lib\site-packages` 与程序根目录）
 - `inno-setup/ISCC.exe`（Inno Setup 6 编译器）与中文语言文件 `ChineseSimplified.isl`
-- 产物输出到 `dist/`：`Sirocco-0.2.1-portable.zip`、`Sirocco-Setup-0.2.1.exe`、`Sirocco-Setup-0.2.1-lite.exe`
+- 产物输出到 `dist/`：`Sirocco-0.2.2-portable.zip`、`Sirocco-Setup-0.2.2.exe`、`Sirocco-Setup-0.2.2-lite.exe`
 - 发布上传目录 `dist/release/`：同时放版本名与**稳定名**（`Sirocco-Setup.exe`、`Sirocco-Setup-lite.exe`、`Sirocco-portable.zip`，供 `releases/latest/download/<name>` 永久链接）、`install.ps1`（一键安装脚本）与 `SHA256SUMS.txt`；`python scripts/build_release.py --assemble-only` 可用已有 `dist/` 产物只重建这个目录
 - 发版：`gh release create v<ver> dist/release/* --title "Sirocco <ver>" --notes-file <notes>`（或 `gh release upload v<ver> dist/release/* --clobber` 覆盖已有 release）；大文件经代理上传不稳定时，用 `curl --http1.1 -H 'Expect:' --limit-rate 500k` 逐个大文件上传更稳
 
@@ -68,4 +68,4 @@ python scripts/build_release.py             # 组装运行时 → 便携 zip + �
 
 - 本项目整体 **GPL-3.0**；mihomo / meta-rules-dat 为 **GPL-3.0**；scapy 为 **GPL-2.0-only**（与 GPL-3.0 组合作品的兼容性存在争议，详见 THIRD_PARTY）；PyYAML、qrcode-generator、hyperellipse 为 **MIT**；Tauri 2 为 **Apache-2.0 OR MIT**；Npcap 为专有许可、**不随包分发**。
 - 安装包内包含 mihomo 与 geodata 时，适用其 GPL-3.0 条款；lite 安装包不含内核，首次启动时在线下载。
-- 安装包**未做代码签名**；发布产物与 SHA-256 见 [Releases](https://github.com/silicon-sbt/Sirocco/releases/tag/v0.2.1)。
+- 安装包**未做代码签名**；发布产物与 SHA-256 见 [Releases](https://github.com/silicon-sbt/Sirocco/releases/tag/v0.2.2)。

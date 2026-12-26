@@ -682,8 +682,10 @@ class ActionApiTest(AppTestBase):
             def __init__(self):
                 self.starts = 0
 
-            def start(self):
+            def start(self, progress=None):
                 self.starts += 1
+                if progress:
+                    progress("刷新订阅")
                 time.sleep(0.25)
                 return {"pids": {}}
 
@@ -692,6 +694,9 @@ class ActionApiTest(AppTestBase):
 
         fake = FakeSup()
         with self._stack(), mock.patch.object(self.app, "supervisor", return_value=fake):
+            # 后台进度消息（刷新订阅 / 启动内核 …）会在 status 里暴露，UI 状态胶囊显示
+            self.app._set_action_msg("刷新订阅")
+            self.assertEqual(self.app.status()["action_message"], "刷新订阅")
             r1 = self.app.action("start")
             r2 = self.app.action("start")
             self.assertTrue(r1["starting"])
@@ -703,11 +708,12 @@ class ActionApiTest(AppTestBase):
         self.assertEqual(fake.starts, 1)
         self.assertEqual(st["action"], "")
         self.assertEqual(st["action_error"], "")
+        self.assertEqual(st["action_message"], "")   # 动作结束后清空
         self.assertFalse(st["running"])
 
     def test_action_error_exposed_in_status(self):
         class BadSup:
-            def start(self):
+            def start(self, progress=None):
                 raise RuntimeError("订阅刷新失败")
 
         with self._stack(), mock.patch.object(self.app, "supervisor", return_value=BadSup()):
@@ -1189,3 +1195,28 @@ class StatusFastPathTest(AppTestBase):
         with self._stack():
             res = self.app.start_npcap_install()
         self.assertTrue(res.get("already"))
+
+
+class OpenTargetTest(AppTestBase):
+    def test_open_url_whitelist_only(self):
+        with self._stack(), mock.patch.object(serve.webbrowser, "open") as mopen:
+            r = self.app.open_target("release")
+            self.assertTrue(r["ok"])
+            self.assertIn("github.com/silicon-sbt/Sirocco/releases", r["opened"])
+            mopen.assert_called_once()
+            with self.assertRaises(RuntimeError):
+                self.app.open_target("calc.exe")
+            with self.assertRaises(RuntimeError):
+                self.app.open_target("https://evil.example/")
+
+    def test_open_folder_uses_startfile(self):
+        with self._stack(), mock.patch.object(serve.os, "startfile", create=True) as mstart:
+            r = self.app.open_target("logs")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["opened"], os.path.join(self.tmp, "logs"))
+        mstart.assert_called_once()
+
+    def test_setup_exposes_version(self):
+        with self._stack():
+            s = self.app.setup()
+        self.assertEqual(s["version"], serve.APP_VERSION)

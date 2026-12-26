@@ -11,6 +11,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
@@ -26,6 +27,12 @@ CREATE_NO_WINDOW = 0x08000000
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RELAY = os.path.join(ROOT, "tools", "datapath", "gateway_relay5.py")
 RACER = os.path.join(ROOT, "tools", "dhcp-race", "dhcp_racer_fast.py")
+
+
+# 启动时订阅缓存的新鲜度阈值（秒）：缓存比这新就直接用，不再联网重下
+SUB_REFRESH_TTL = 300
+# 老版本遗留清理（防火墙规则/计划任务/ARP 项）每个进程只做一次，且放后台
+_LEGACY_CLEANED = False
 
 
 def _kill_tree(pid):
@@ -217,7 +224,7 @@ class Supervisor:
                         return True
             except Exception:
                 pass
-            time.sleep(0.3)
+            time.sleep(0.15)
         return False
 
     def _wait_port(self, host, port, timeout=20):
@@ -232,9 +239,11 @@ class Supervisor:
 
     def snapshot(self):
         net = self.cfg["network"]
+        # 用已解析的网络信息写快照，不再调 PowerShell 现查（adapter_ipv4 ~2.5s，曾让启动多等一截）
         data = {"taken_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                 "interface": net["interface"],
-                "ipconfig": netinfo.adapter_ipv4(net["interface"]),
+                "ipconfig": {"ip": net.get("pc_ip") or "", "prefix": net.get("prefix") or 24,
+                             "gateway": net.get("router") or "", "mac": net.get("pc_mac") or ""},
                 "note": "本产品只在用户态运行，不修改 IP/路由/DNS/转发；"
                         "回滚即 stop，主机会在租约到期后自动回到路由器配置"}
         path = os.path.join(self.run_dir, "snapshot-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
@@ -243,7 +252,21 @@ class Supervisor:
         return path
 
     def cleanup_legacy(self):
-        """清掉 spike 阶段手工留下的系统改动（尽力而为，失败不报错）。"""
+        """清掉 spike 阶段手工留下的系统改动（尽力而为，失败不报错）。
+
+        老版本遗留的 ARP 项 / 防火墙规则 / 计划任务；每个进程只清一次，且放后台线程：
+        以前每次 start/stop 都同步跑 netsh + PowerShell，光这一步就 2-3 秒。
+        """
+        global _LEGACY_CLEANED
+        if _LEGACY_CLEANED:
+            return
+        _LEGACY_CLEANED = True
+        try:
+            threading.Thread(target=self._cleanup_legacy_now, daemon=True).start()
+        except Exception:
+            pass
+
+    def _cleanup_legacy_now(self):
         net = self.cfg["network"]
         try:
             proc.run(["netsh", "interface", "ipv4", "delete", "neighbors",
@@ -278,7 +301,7 @@ class Supervisor:
             out = proc.run([
                 "powershell", "-NoProfile", "-NonInteractive", "-Command",
                 "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
-                "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'pythonw.exe' -or $_.Name -like 'mihomo*' } "
+                "Get-CimInstance Win32_Process -Filter \"Name='pythonw.exe' OR Name LIKE 'mihomo%'\" "
                 "| ForEach-Object { \"$($_.ProcessId)|$($_.Name)|$($_.CommandLine)\" }",
             ], timeout=15)
             raw = out.stdout if out is not None else b""
@@ -318,7 +341,13 @@ class Supervisor:
         except Exception:
             pass
 
-    def start(self):
+    def start(self, progress=None):
+        def _p(msg):
+            if progress:
+                try:
+                    progress(msg)
+                except Exception:
+                    pass
         topo = topology_mod.get((self.cfg.get("network") or {}).get("topology"))
         ok, notes = topo.preflight(self.cfg, self.cfg)
         for n in notes:
@@ -351,18 +380,32 @@ class Supervisor:
                 except Exception:
                     same_as_cache = False
             if sub and (profile in ("", "auto") or profile.startswith(("http://", "https://")) or same_as_cache):
-                res = subscription_mod.refresh(cfg)
-                if res and res.get("ok"):
+                # 缓存够新就不每次启动都重下订阅：订阅站慢时「启动任务」会被拖到 10 秒+。
+                # 手动刷新在「订阅」页（↻）；超过 SUB_REFRESH_TTL 秒或没有缓存才联网刷新。
+                cache_age = None
+                try:
+                    if os.path.exists(bundled):
+                        cache_age = time.time() - os.path.getmtime(bundled)
+                except Exception:
+                    cache_age = None
+                if cache_age is not None and cache_age < SUB_REFRESH_TTL:
                     cfg["mihomo"]["profile"] = bundled
-                    self._append_log("mihomo", "SUB_REFRESH ok proxies=%s groups=%s rules=%s" % (
-                        res.get("proxies"), res.get("groups"), res.get("rules")))
-                elif res and res.get("cached"):
-                    cfg["mihomo"]["profile"] = bundled
-                    self._append_log("mihomo", "SUB_REFRESH_FAIL %r (using cached)" % (res.get("error"),))
+                    self._append_log("mihomo", "SUB_REFRESH skip (cache %.0fs old)" % cache_age)
                 else:
-                    raise RuntimeError("订阅刷新失败且没有本地缓存")
+                    _p("刷新订阅")
+                    res = subscription_mod.refresh(cfg)
+                    if res and res.get("ok"):
+                        cfg["mihomo"]["profile"] = bundled
+                        self._append_log("mihomo", "SUB_REFRESH ok proxies=%s groups=%s rules=%s" % (
+                            res.get("proxies"), res.get("groups"), res.get("rules")))
+                    elif res and res.get("cached"):
+                        cfg["mihomo"]["profile"] = bundled
+                        self._append_log("mihomo", "SUB_REFRESH_FAIL %r (using cached)" % (res.get("error"),))
+                    else:
+                        raise RuntimeError("订阅刷新失败且没有本地缓存")
 
             # 1) mihomo 边车
+            _p("启动内核")
             conf_path, _ = mihomo_mod.prepare(cfg)
             binary = cfg.get("_mihomo_binary")
             if not binary:
@@ -384,6 +427,7 @@ class Supervisor:
                     self._append_log("mihomo", "PIN_NODE_FAIL %r" % (e,))
 
             # 2) 数据面中继
+            _p("启动中继")
             p, log = self._spawn("relay", relay_command(cfg))
             pids["relay"] = p.pid
             self._save_pids(pids)
@@ -392,6 +436,7 @@ class Supervisor:
 
             # 3) DHCP 抢答（仅 dhcp 模式；manual 模式下主机手填 IP/网关/DNS，不需要也不可能抢答）
             if (net.get("mode") or "dhcp") == "dhcp":
+                _p("启动 DHCP 抢答")
                 p, log = self._spawn("dhcp", racer_command(cfg))
                 pids["dhcp"] = p.pid
                 self._save_pids(pids)
@@ -402,6 +447,7 @@ class Supervisor:
                     net["console_ip"], net["gateway"], net["dns"]))
 
             self._save_pids(pids)
+            _p("")
             try:
                 with open(os.path.join(self.run_dir, "started_at"), "w", encoding="utf-8") as f:
                     f.write(str(time.time()))

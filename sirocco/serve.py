@@ -17,6 +17,7 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import __version__ as APP_VERSION
 from . import config as config_mod
 from . import corefetch
 from . import mihomo as mihomo_mod
@@ -153,6 +154,7 @@ class App:
         self._action_started = 0.0
         self._action_finished = 0.0
         self._action_error = ""
+        self._action_msg = ""
         self._host_probe_lock = threading.Lock()
         self._host_status_lock = threading.Lock()
         self._host_status = None
@@ -182,6 +184,7 @@ class App:
             self._action = self._ACTION_LABELS[action]
             self._action_started = time.time()
             self._action_error = ""
+            self._action_msg = ""
         threading.Thread(target=self._run_action, args=(action,), daemon=True).start()
         return {"ok": True, "starting": True, "action": self._action}
 
@@ -191,25 +194,31 @@ class App:
         try:
             sup = self.supervisor(fresh=True)
             if action == "start":
-                sup.start()
+                sup.start(progress=self._set_action_msg)
             elif action == "stop":
+                self._action_msg = "停止组件"
                 sup.stop()
             elif action == "restart":
+                self._action_msg = "停止组件"
                 sup.stop()
                 time.sleep(1.5)
-                sup.start()
+                sup.start(progress=self._set_action_msg)
         except Exception as e:
             err = str(e) or repr(e)
         finally:
             with self._action_lock:
                 self._action = ""
                 self._action_error = err
+                self._action_msg = ""
                 self._action_finished = time.time()
             try:
                 self.append_log("action", "ACTION_%s %s in %.1fs" % (
                     action.upper(), ("FAIL " + err) if err else "ok", time.time() - t0))
             except Exception:
                 pass
+
+    def _set_action_msg(self, msg):
+        self._action_msg = msg or ""
 
     def append_log(self, name, text):
         """把一行写到 logs/<name>.log（目前只给动作错误兜底用；日志目录不存在则跳过）。"""
@@ -401,6 +410,7 @@ class App:
         net = resolved["network"]
         return {**st, "running": running, "uptime": max(0, uptime), "warnings": warns,
                 "action": self._action, "action_error": self._action_error,
+                "action_message": self._action_msg,
                 "action_started": self._action_started, "action_finished": self._action_finished,
                 "mode": net.get("mode") or "dhcp",
                 "config": {"interface": net["interface"],
@@ -953,6 +963,7 @@ class App:
         conflicts = self.conflict_info((net or {}).get("dns_upstream") or "")
         all_warns = list(warns) + list(conflicts.get("warnings") or [])
         return {
+            "version": APP_VERSION,
             "config_exists": os.path.exists(self.cfg_path),
             "ready": ready,
             "missing": missing,
@@ -1264,6 +1275,33 @@ class App:
         except Exception:
             return {}
 
+    # ---------- 打开目录 / 链接（白名单；给设置页快捷操作） ----------
+
+    _OPEN_URLS = {
+        "release": "https://github.com/silicon-sbt/Sirocco/releases/latest",
+        "web": "https://silicon-sbt.github.io/Sirocco/",
+        "npcap": "https://npcap.com/#download",
+    }
+
+    def open_target(self, target):
+        """在资源管理器 / 默认浏览器里打开固定目标。只接受白名单，不接任意路径 / URL。"""
+        target = str(target or "").strip().lower()
+        url = self._OPEN_URLS.get(target)
+        if url:
+            webbrowser.open(url)
+            return {"ok": True, "opened": url}
+        if target in ("logs", "run", "data"):
+            resolved, _ = self.resolved()
+            paths = resolved.get("paths") or {}
+            if target == "data":
+                d = os.path.join(os.path.dirname(os.path.abspath(self.cfg_path)), "data")
+            else:
+                d = paths.get(target) or os.path.join(ROOT, target)
+            os.makedirs(d, exist_ok=True)
+            os.startfile(d)  # Windows: 用资源管理器打开
+            return {"ok": True, "opened": d}
+        raise RuntimeError("未知的打开目标：%r" % (target,))
+
     # ---------- 前置依赖（Npcap）一键安装 ----------
 
     def npcap_job(self):
@@ -1490,6 +1528,8 @@ def make_handler(app):
                         self._json(app.start_npcap_install())
                     else:
                         self._json({"error": "unknown action"}, 400)
+                elif url.path == "/api/open":
+                    self._json(app.open_target(body.get("target") or ""))
                 elif url.path == "/api/shutdown":
                     self._json({"ok": True})
                     threading.Thread(target=app.shutdown, daemon=True).start()

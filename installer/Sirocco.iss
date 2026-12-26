@@ -5,7 +5,7 @@
   #define Stage "C:\SiroccoBuild\stage-full"
 #endif
 #ifndef Version
-  #define Version "0.2.1"
+  #define Version "0.2.2"
 #endif
 #ifndef OutputDir
   #define OutputDir "C:\SiroccoBuild\out"
@@ -54,7 +54,7 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
-VersionInfoVersion=0.2.1.0
+VersionInfoVersion=0.2.2.0
 VersionInfoProductName=Sirocco
 VersionInfoProductVersion={#Version}
 VersionInfoDescription=Sirocco 主机加速器 安装程序

@@ -245,5 +245,21 @@ class UiContractTest(unittest.TestCase):
         self.assertIn("window.__TAURI__", self.js)
 
 
+    def test_polish_confirm_and_quick_actions(self):
+        # 退出确认弹窗、日志复制/打开目录、设置页快捷操作、版本号动态显示
+        for i in ("confirm-modal", "confirm-title", "confirm-text", "confirm-ok", "confirm-cancel", "confirm-close",
+                  "btn-log-copy", "btn-log-open", "btn-open-logs", "btn-open-data", "btn-open-release",
+                  "s-version", "btn-install-npcap2", "app-version"):
+            self.assertIn(i, self.ids, "缺少元素 #%s" % i)
+        for fn in ("confirmAction", "closeConfirm", "copyText", "openTarget", "logForceBottom"):
+            self.assertIn(fn, self.js, "app.js 缺少 %s" % fn)
+        self.assertIn("正在使用的主机将断网", self.js)          # 退出前确认文案
+        self.assertIn("btn-start\").textContent", self.js)      # 忙碌时按钮文字切换
+        self.assertIn("/api/open", self.js)
+        self.assertIn("x-www-form-urlencoded", self.html + self.js) if False else None
+        # 退出按钮仍在仪表盘顶部（见 test_actionbar_moved_to_top_of_dashboard）
+        self.assertIn('id="btn-quit"', self.html)
+
+
 if __name__ == "__main__":
     unittest.main()

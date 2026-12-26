@@ -9,7 +9,7 @@
     .\install.ps1 -Lite           install the smaller one (mihomo core is downloaded on first run)
     .\install.ps1 -NoLaunch       do not start Sirocco after install
     .\install.ps1 -SkipPrereq     do not auto-install WebView2 / Npcap
-    .\install.ps1 -Version 0.2.1  install a specific version
+    .\install.ps1 -Version 0.2.2  install a specific version
     .\install.ps1 -Mirror https://gh-proxy.com/   use a GitHub download mirror
 
   What it does:
