@@ -45,8 +45,21 @@ function Save-File {
     param([string]$Url, [string]$OutFile)
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
     if ($curl) {
-        & $curl.Source -L --fail --retry 2 --retry-delay 1 -s -S -o $OutFile $Url 2>$null
-        if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $OutFile) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0)) {
+        # PS 5.1 turns native stderr into a terminating error while
+        # $ErrorActionPreference is Stop - keep it Continue here so a failed
+        # attempt (e.g. direct GitHub blocked) falls through to the mirrors.
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        $code = 1
+        try {
+            & $curl.Source -L --fail --retry 2 --retry-delay 1 --connect-timeout 20 --max-time 900 -s -S -o $OutFile $Url 2>$null
+            $code = $LASTEXITCODE
+        } catch {
+            $code = 1
+        } finally {
+            $ErrorActionPreference = $prev
+        }
+        if ($code -eq 0 -and (Test-Path -LiteralPath $OutFile) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0)) {
             return $true
         }
         Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
