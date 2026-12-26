@@ -28,6 +28,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,13 +37,17 @@ import urllib.request
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 PY_VERSION = "3.12.10"
 PY_ZIP = "python-%s-embed-amd64.zip" % PY_VERSION
 PY_URLS = [
     "https://mirrors.huaweicloud.com/python/%s/%s" % (PY_VERSION, PY_ZIP),
     "https://www.python.org/ftp/python/%s/%s" % (PY_VERSION, PY_ZIP),
 ]
+WEBVIEW2_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"   # Evergreen Bootstrapper（微软允许随应用分发）
+WEBVIEW2_NAME = "MicrosoftEdgeWebview2Setup.exe"
+NPCAP_PAGE = "https://npcap.com/"
+NPCAP_URL_FALLBACK = "https://npcap.com/dist/npcap-1.90.exe"
 SHELL_EXE = os.path.join(ROOT, "shell", "src-tauri", "target", "release", "sirocco-shell.exe")
 CORE_FILES = ["mihomo.exe", "Country.mmdb", "geoip.dat", "geosite.dat", "ASN.mmdb"]
 CORE_REQUIRED = ["mihomo.exe", "Country.mmdb", "geoip.dat", "geosite.dat"]
@@ -91,6 +96,35 @@ def copy_tree(src, dst, skip=SKIP_DIRS):
             if name.endswith(".pyc") or name.endswith(".map"):
                 continue
             shutil.copy2(os.path.join(dirpath, name), os.path.join(target_dir, name))
+
+
+def ensure_webview2(build_dir, cache_dir):
+    """缓存 WebView2 Evergreen Bootstrapper（微软允许随应用分发；缺失时静默安装运行时）。
+    返回本地路径；下载失败返回空串（安装器会退化成只提示）。"""
+    dest = os.path.join(cache_dir, WEBVIEW2_NAME)
+    if os.path.exists(dest) and os.path.getsize(dest) > 1000000:
+        return dest
+    os.makedirs(cache_dir, exist_ok=True)
+    if download([WEBVIEW2_URL], dest, min_size=1000000):
+        log("WebView2 bootstrapper cached: %.2f MB" % (os.path.getsize(dest) / 1048576.0))
+        return dest
+    log("WARN: WebView2 bootstrapper 下载失败（安装器将只提示，不自动装 WebView2）")
+    return ""
+
+
+def npcap_download_url():
+    """从 npcap.com 首页解析最新免费版安装包地址（只下载官方安装包，不再分发本体）。"""
+    try:
+        req = urllib.request.Request(NPCAP_PAGE, headers={"User-Agent": "Mozilla/5.0 Sirocco-build"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            html = r.read().decode("utf-8", "ignore")
+        vers = re.findall(r"npcap-(\d+(?:\.\d+)+)\.exe", html)
+        if vers:
+            vers.sort(key=lambda v: [int(x) for x in v.split(".")], reverse=True)
+            return "https://npcap.com/dist/npcap-%s.exe" % vers[0]
+    except Exception:
+        pass
+    return NPCAP_URL_FALLBACK
 
 
 def ensure_runtime(build_dir, cache_dir):
@@ -218,11 +252,16 @@ def find_iscc(arg):
     raise RuntimeError("找不到 Inno Setup 编译器 ISCC.exe；用 --iscc 指定，或先安装 Inno Setup 6")
 
 
-def build_installer(iscc, stage_dir, output_dir, setup_name, icon_file):
+def build_installer(iscc, stage_dir, output_dir, setup_name, icon_file, webview2="", npcap_url=""):
     os.makedirs(output_dir, exist_ok=True)
     iss = os.path.join(ROOT, "installer", "Sirocco.iss")
     cmd = [iscc, "/Qp", "/DStage=" + stage_dir, "/DVersion=" + VERSION,
-           "/DOutputDir=" + output_dir, "/DSetupName=" + setup_name, "/DIconFile=" + icon_file, iss]
+           "/DOutputDir=" + output_dir, "/DSetupName=" + setup_name, "/DIconFile=" + icon_file]
+    if webview2:
+        cmd.append("/DWebView2Setup=" + webview2)
+    if npcap_url:
+        cmd.append("/DNpcapUrl=" + npcap_url)
+    cmd.append(iss)
     log("ISCC " + setup_name)
     p = subprocess.run(cmd, capture_output=True, timeout=600)
     out = (p.stdout or b"") + (p.stderr or b"")
@@ -321,6 +360,11 @@ def main():
     iscc = find_iscc(args.iscc)
 
     runtime_dir = ensure_runtime(build_dir, cache_dir)
+    webview2 = ensure_webview2(build_dir, cache_dir)
+    if not webview2:
+        raise RuntimeError("WebView2 bootstrapper 下载失败（安装包需要它来自动装 WebView2）；检查网络或把文件放到 cache/%s" % WEBVIEW2_NAME)
+    npcap_url = npcap_download_url()
+    log("npcap installer url: " + npcap_url)
 
     icon_src = os.path.join(ROOT, "shell", "src-tauri", "icons", "icon.ico")
     icon_file = os.path.join(build_dir, "icon.ico")
@@ -345,7 +389,7 @@ def main():
         shutil.copytree(stage_full, folder)
 
     out_dir = os.path.join(build_dir, "out")
-    setup_full = build_installer(iscc, stage_full, out_dir, "Sirocco-Setup-%s" % VERSION, icon_file)
+    setup_full = build_installer(iscc, stage_full, out_dir, "Sirocco-Setup-%s" % VERSION, icon_file, webview2, npcap_url)
     dst_full = os.path.join(dist, os.path.basename(setup_full))
     shutil.copy2(setup_full, dst_full)
     results["setup_full"] = dst_full
@@ -353,7 +397,7 @@ def main():
     if not args.no_lite:
         stage_lite = stage_app(os.path.join(build_dir, "stage-lite"), runtime_dir, include_core=False)
         test_bundled_backend(stage_lite)
-        setup_lite = build_installer(iscc, stage_lite, out_dir, "Sirocco-Setup-%s-lite" % VERSION, icon_file)
+        setup_lite = build_installer(iscc, stage_lite, out_dir, "Sirocco-Setup-%s-lite" % VERSION, icon_file, webview2, npcap_url)
         dst_lite = os.path.join(dist, os.path.basename(setup_lite))
         shutil.copy2(setup_lite, dst_lite)
         results["setup_lite"] = dst_lite

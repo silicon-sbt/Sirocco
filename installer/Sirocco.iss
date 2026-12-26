@@ -5,7 +5,7 @@
   #define Stage "C:\SiroccoBuild\stage-full"
 #endif
 #ifndef Version
-  #define Version "0.2.0"
+  #define Version "0.2.1"
 #endif
 #ifndef OutputDir
   #define OutputDir "C:\SiroccoBuild\out"
@@ -15,6 +15,14 @@
 #endif
 #ifndef IconFile
   #define IconFile "C:\SiroccoBuild\icon.ico"
+#endif
+; WebView2 Evergreen Bootstrapper（微软允许随应用分发；由 build_release.py 缓存并传入）
+#ifndef WebView2Setup
+  #define WebView2Setup "C:\SiroccoBuild\cache\MicrosoftEdgeWebview2Setup.exe"
+#endif
+; Npcap 官方安装包地址（免费版许可不允许随包分发，安装时按需从 npcap.com 下载）
+#ifndef NpcapUrl
+  #define NpcapUrl "https://npcap.com/dist/npcap-1.90.exe"
 #endif
 
 [Setup]
@@ -46,7 +54,7 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
-VersionInfoVersion=0.2.0.0
+VersionInfoVersion=0.2.1.0
 VersionInfoProductName=Sirocco
 VersionInfoProductVersion={#Version}
 VersionInfoDescription=Sirocco 主机加速器 安装程序
@@ -59,6 +67,7 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 
 [Files]
 Source: "{#Stage}\*"; DestDir: "{app}"; Excludes: "config.yaml,data\*,logs\*,run\*,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#WebView2Setup}"; DestDir: "{tmp}"; Flags: deleteafterinstall
 
 [Icons]
 Name: "{group}\Sirocco"; Filename: "{app}\Sirocco.exe"; WorkingDir: "{app}"
@@ -81,38 +90,111 @@ Type: filesandordirs; Name: "{app}\__pycache__"
 [Code]
 function IsNpcapInstalled(): Boolean;
 begin
+#ifdef ForceMissing
+  Result := False;
+#else
   Result := FileExists(ExpandConstant('{sys}\Npcap\wpcap.dll')) or FileExists(ExpandConstant('{sys}\wpcap.dll'));
+#endif
 end;
 
 function IsWebView2Installed(): Boolean;
 begin
+#ifdef ForceMissing
+  Result := False;
+#else
   Result := RegKeyExists(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') or
             RegKeyExists(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') or
             RegKeyExists(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}');
+#endif
+end;
+
+function DownloadFile(const Url, Dest: String): Boolean;
+var
+  Params: String;
+  Rc: Integer;
+begin
+  Result := False;
+  Params := '-NoProfile -NonInteractive -Command "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -Uri ''' + Url + ''' -OutFile ''' + Dest + ''' -TimeoutSec 180; exit 0 } catch { exit 1 }"';
+  if not Exec('powershell.exe', Params, '', SW_HIDE, ewWaitUntilTerminated, Rc) then
+    Exit;
+  Result := (Rc = 0) and FileExists(Dest);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   m: String;
+  wv2: String;
+  npcapPath: String;
+  Rc: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
+    { ---- WebView2 Runtime：随安装包带的微软 Evergreen Bootstrapper；缺失时静默安装（需联网） ---- }
+    if not IsWebView2Installed() then
+    begin
+      Log('Sirocco: WebView2 Runtime not found - running bundled bootstrapper silently');
+      wv2 := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
+      if FileExists(wv2) then
+      begin
+        Exec(wv2, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Rc);
+        Log(Format('Sirocco: WebView2 bootstrapper exit=%d', [Rc]));
+      end;
+      if IsWebView2Installed() then
+        Log('Sirocco: WebView2 installed OK')
+      else
+      begin
+        Log('Sirocco: WebView2 still missing after bootstrapper');
+        if not WizardSilent then
+        begin
+          m := 'WebView2 Runtime 未安装成功（需要联网）。' + #13#10 +
+               '请手动安装后重新运行 Sirocco：' + #13#10 +
+               'https://developer.microsoft.com/microsoft-edge/webview2/';
+          MsgBox(m, mbInformation, MB_OK);
+        end;
+      end;
+    end;
+
+    { ---- Npcap：免费版许可不允许随包分发、也没有静默安装参数；自动下载官方安装包并拉起安装向导 ---- }
     if not IsNpcapInstalled() then
     begin
       Log('Sirocco: Npcap not found');
-      m := '未检测到 Npcap。主机加速需要 Npcap 抓包驱动（不随 Sirocco 分发）。' + #13#10 +
-           '请安装 Npcap：https://npcap.com/#download' + #13#10 +
-           '装好后重新启动 Sirocco 即可。';
-      if not WizardSilent then MsgBox(m, mbInformation, MB_OK);
+      if not WizardSilent then
+      begin
+        m := '未检测到 Npcap —— 主机加速的抓帧 / 注入依赖它（免费版许可不允许随 Sirocco 分发）。' + #13#10#13#10 +
+             '现在从 npcap.com 下载官方安装包并启动安装向导吗？' + #13#10 +
+             '（需要联网；会弹 UAC 提权，按提示点 Install 即可，装完自动继续）';
+        if MsgBox(m, mbConfirmation, MB_YESNO) = IDYES then
+        begin
+          npcapPath := ExpandConstant('{tmp}\npcap-setup.exe');
+          if DownloadFile('{#NpcapUrl}', npcapPath) then
+          begin
+            Log('Sirocco: launching Npcap installer');
+            ShellExec('open', npcapPath, '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Rc);
+            Log(Format('Sirocco: Npcap installer exit=%d', [Rc]));
+          end
+          else
+          begin
+            Log('Sirocco: Npcap download failed');
+            MsgBox('下载 Npcap 安装包失败（网络问题？）。' + #13#10 +
+                   '请手动到 https://npcap.com/#download 下载安装。', mbInformation, MB_OK);
+          end;
+        end;
+      end;
+      if IsNpcapInstalled() then
+        Log('Sirocco: Npcap installed OK')
+      else
+      begin
+        Log('Sirocco: Npcap still not installed');
+        if not WizardSilent then
+        begin
+          m := 'Npcap 仍未安装。装好 Npcap 后才能启动加速；' + #13#10 +
+               '也可以在 Sirocco 的「首次设置」页点「一键下载并安装 Npcap」。';
+          MsgBox(m, mbInformation, MB_OK);
+        end;
+      end;
     end;
-    if not IsWebView2Installed() then
-    begin
-      Log('Sirocco: WebView2 Runtime not found');
-      m := '未检测到 WebView2 Runtime。' + #13#10 +
-           'Windows 11 通常已自带；如缺失请安装：' + #13#10 +
-           'https://developer.microsoft.com/microsoft-edge/webview2/';
-      if not WizardSilent then MsgBox(m, mbInformation, MB_OK);
-    end;
+
+    { ---- lite 安装包：不含 mihomo 内核 ---- }
     if not FileExists(ExpandConstant('{app}\core\mihomo.exe')) then
     begin
       Log('Sirocco: core not bundled (lite installer)');

@@ -37,30 +37,32 @@
 irm https://github.com/silicon-sbt/Sirocco/releases/latest/download/install.ps1 | iex
 ```
 
-自动完成：下载最新版完整安装包 → 校验 SHA-256 → 静默安装 → 启动 Sirocco。
+自动完成：下载最新版完整安装包 → 校验 SHA-256 → 静默安装 → **自动补前置**（WebView2 缺失静默装；Npcap 缺失时自动下载官方安装包并弹出安装向导）→ 启动 Sirocco。
 
 不想敲命令就直接点（链接永远指向最新版）：
 
-- **[⬇ 下载 Sirocco-Setup.exe](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe)** · 完整版，约 36 MB
-- [Sirocco-Setup-lite.exe](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup-lite.exe) · 精简版，约 14 MB（不含 mihomo 内核 / geodata；首次启动按「首次设置」在线下载）
+- **[⬇ 下载 Sirocco-Setup.exe](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe)** · 完整版，约 38 MB
+- [Sirocco-Setup-lite.exe](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup-lite.exe) · 精简版，约 16 MB（不含 mihomo 内核 / geodata；首次启动按「首次设置」在线下载）
 - [Sirocco-portable.zip](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip) · 便携版，约 52 MB
 
 > **GitHub 打不开 / 很慢**：在链接前加镜像前缀，如 `https://gh-proxy.com/https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe`；脚本自带 `gh-proxy.com` / `ghproxy.net` / `gh.llkk.cc` 回退，也可 `install.ps1 -Mirror <前缀>`。
-> 脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.0`（指定版本）。
+> 脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.1`（指定版本）。
 
 ### 手动下载 / 旧版本
 
 到 [Releases](https://github.com/silicon-sbt/Sirocco/releases) 选具体版本：`Sirocco-Setup-<版本>.exe` / `-lite.exe` / `-portable.zip`，校验和见 `SHA256SUMS.txt`（同一个文件同时提供稳定文件名 `Sirocco-Setup.exe` 等，方便 `latest/download` 永久链接）。
 
 - 系统：**Windows 10 / 11 x64**
-- **Npcap**：需要单独安装（抓帧 / 注入用；安装 Wireshark 时勾选 Npcap，或到 <https://npcap.com/#download> 下载）。Npcap 不随 Sirocco 分发；安装器会检测并在缺失时给出提示
-- **WebView2 Runtime**：Windows 11 通常自带；若缺失，安装器会提示下载（<https://developer.microsoft.com/microsoft-edge/webview2/>）
+- **Npcap**（必需，抓帧 / 注入用；不随 Sirocco 分发——免费版许可不允许再分发、也没有静默安装参数）：
+  - **不用自己去别处下载**：一键安装 / 安装包会自动从 npcap.com 下载官方安装包并打开安装向导（弹 UAC → 点 Install 即可，装完继续）；
+  - 已经装完 Sirocco 才发现缺 Npcap？在「首次设置」页点 **「一键下载并安装 Npcap」**（或在 <https://npcap.com/#download> 手动装），装完点「刷新」。
+- **WebView2 Runtime**：Windows 11 通常自带；缺失时安装包内置的微软 Evergreen Bootstrapper 会**静默安装**（需联网）
 - **不需要安装 Python**：安装包已内置运行时（Python + scapy / PyYAML）
-- 默认安装到当前用户目录（`%LOCALAPPDATA%\Programs\Sirocco`），无需管理员权限；创建桌面 / 开始菜单快捷方式；可在「设置 → 应用」或开始菜单卸载
+- 安装 Sirocco 本身**不需要管理员权限**（装到当前用户目录 `%LOCALAPPDATA%\Programs\Sirocco`）；只有 Npcap 安装向导会请求 UAC；创建桌面 / 开始菜单快捷方式，可在「设置 → 应用」或开始菜单卸载
 
 ### 便携版
 
-下载 **[Sirocco-portable.zip](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip)**，解压到任意目录，双击 **Sirocco.exe** 即可（同样需要 Npcap + WebView2；不写系统目录，配置与日志在程序目录内）。
+下载 **[Sirocco-portable.zip](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip)**，解压到任意目录，双击 **Sirocco.exe** 即可（便携版不含前置自动安装：仍需 Npcap + WebView2；缺 Npcap 时可在首次设置页一键装；不写系统目录，配置与日志在程序目录内）。
 
 ## 首次使用
 

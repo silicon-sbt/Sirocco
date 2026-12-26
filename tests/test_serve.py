@@ -1103,3 +1103,89 @@ class SubscriptionApiTest(AppTestBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResolvedCacheTest(AppTestBase):
+    """长时间空闲后缓存过期：不能把请求卡在 PowerShell 上（“接口未响应”回归测试）。"""
+
+    def test_stale_cache_returns_old_value_and_refreshes_in_background(self):
+        old = self._resolved(console_mac="E8-A0-CD-D5-56-9B")
+        new = self._resolved(console_mac="AA-BB-CC-DD-EE-FF")
+        calls = []
+        started = threading.Event()
+        release = threading.Event()
+
+        def fake(cfg, allow_missing_console=False):
+            calls.append(1)
+            started.set()
+            release.wait(2)
+            return new, []
+
+        self.app._cache = (old, [])
+        self.app._cache_ts = 0.0  # 过期
+        with mock.patch.object(serve.config_mod, "resolve", side_effect=fake), \
+             mock.patch.object(serve.config_mod, "find_mihomo_binary", return_value=self.core_exe):
+            t0 = time.time()
+            got, _ = self.app.resolved()
+            self.assertLess(time.time() - t0, 0.3)              # 立即返回旧值
+            self.assertEqual(got["network"]["console_mac"], "E8-A0-CD-D5-56-9B")
+            self.assertTrue(started.wait(2))                     # 后台刷新已开始
+            release.set()
+            for _ in range(200):
+                if self.app._cache[0]["network"]["console_mac"] == "AA-BB-CC-DD-EE-FF":
+                    break
+                time.sleep(0.01)
+            self.assertEqual(self.app._cache[0]["network"]["console_mac"], "AA-BB-CC-DD-EE-FF")
+            self.assertEqual(len(calls), 1)                      # 只刷新一次
+
+    def test_cold_concurrent_resolve_is_single_flight(self):
+        calls = []
+        gate = threading.Event()
+
+        def fake(cfg, allow_missing_console=False):
+            calls.append(1)
+            gate.wait(3)
+            return self._resolved(), []
+
+        self.app._cache = None
+        self.app._cache_ts = 0.0
+        out = []
+        with mock.patch.object(serve.config_mod, "resolve", side_effect=fake), \
+             mock.patch.object(serve.config_mod, "find_mihomo_binary", return_value=self.core_exe):
+            def worker():
+                out.append(self.app.resolved()[0]["network"]["console_mac"])
+            ths = [threading.Thread(target=worker) for _ in range(5)]
+            for t in ths:
+                t.start()
+            time.sleep(0.15)
+            gate.set()
+            for t in ths:
+                t.join(4)
+        self.assertEqual(len(calls), 1)                          # 5 个并发只跑一次 resolve
+        self.assertEqual(len(out), 5)
+
+    def test_fresh_resolve_waits_for_new_value(self):
+        new = self._resolved(console_mac="AA-BB-CC-DD-EE-FF")
+        self.app._cache = (self._resolved(console_mac="E8-A0-CD-D5-56-9B"), [])
+        self.app._cache_ts = 0.0
+        with mock.patch.object(serve.config_mod, "resolve", return_value=(new, [])), \
+             mock.patch.object(serve.config_mod, "find_mihomo_binary", return_value=self.core_exe):
+            got, _ = self.app.resolved(fresh=True)
+        self.assertEqual(got["network"]["console_mac"], "AA-BB-CC-DD-EE-FF")
+
+
+class StatusFastPathTest(AppTestBase):
+    def test_status_skips_controller_when_mihomo_not_running(self):
+        with self._stack():
+            resolved, _ = self.app.resolved()
+            sup = serve.sup_mod.Supervisor(resolved)
+            with mock.patch.object(serve.sup_mod.mihomo_mod, "group_now",
+                                   side_effect=AssertionError("group_now must be skipped when mihomo is down")):
+                st = sup.status()
+        self.assertEqual(st["node"]["now"], "")
+        self.assertFalse(st["components"][0]["alive"])
+
+    def test_npcap_install_endpoint_reports_already_when_present(self):
+        with self._stack():
+            res = self.app.start_npcap_install()
+        self.assertTrue(res.get("already"))

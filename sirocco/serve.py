@@ -9,6 +9,7 @@ import ipaddress
 import json
 import os
 import platform
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -21,6 +22,7 @@ from . import corefetch
 from . import mihomo as mihomo_mod
 from . import natcheck
 from . import netinfo
+from . import prereq
 from . import subscription as subscription_mod
 from . import supervisor as sup_mod
 
@@ -127,9 +129,13 @@ class App:
         self._cache = None
         self._cache_ts = 0.0
         self._cache_lock = threading.Lock()
+        self._refresh_running = False
+        self._resolve_mutex = threading.Lock()
         self._adapters_cache = None
         self._adapters_ts = 0.0
         self._adapters_lock = threading.Lock()
+        self._adapters_refreshing = False
+        self._adapters_mutex = threading.Lock()
         # 扫描到的设备列表持久化到 data/devices.json（与 cfg 同目录），刷新页面后仍能看到 主机1/2/3…
         self.devices_path = os.path.join(os.path.dirname(os.path.abspath(cfg_path)), "data", "devices.json")
         self._conflict_cache = None
@@ -147,11 +153,14 @@ class App:
         self._action_started = 0.0
         self._action_finished = 0.0
         self._action_error = ""
+        self._host_probe_lock = threading.Lock()
         self._host_status_lock = threading.Lock()
         self._host_status = None
         self._host_status_ts = 0.0
         self._host_states = {}
         self.httpd = None
+        self._npcap_job = {"running": False, "done": False, "error": "", "message": "", "started": 0.0}
+        self._npcap_lock = threading.Lock()
 
     def cfg(self):
         return config_mod.load(self.cfg_path)
@@ -178,8 +187,9 @@ class App:
 
     def _run_action(self, action):
         err = ""
+        t0 = time.time()
         try:
-            sup = self.supervisor()
+            sup = self.supervisor(fresh=True)
             if action == "start":
                 sup.start()
             elif action == "stop":
@@ -190,15 +200,16 @@ class App:
                 sup.start()
         except Exception as e:
             err = str(e) or repr(e)
-            try:
-                self.append_log("action", "ACTION_%s_FAIL %s" % (action.upper(), err))
-            except Exception:
-                pass
         finally:
             with self._action_lock:
                 self._action = ""
                 self._action_error = err
                 self._action_finished = time.time()
+            try:
+                self.append_log("action", "ACTION_%s %s in %.1fs" % (
+                    action.upper(), ("FAIL " + err) if err else "ok", time.time() - t0))
+            except Exception:
+                pass
 
     def append_log(self, name, text):
         """把一行写到 logs/<name>.log（目前只给动作错误兜底用；日志目录不存在则跳过）。"""
@@ -216,9 +227,7 @@ class App:
         with self._cache_lock:
             self._cache = None
             self._cache_ts = 0.0
-        with self._adapters_lock:
-            self._adapters_cache = None
-            self._adapters_ts = 0.0
+        # 网卡列表与配置无关，不跟着作废（否则每次改配置后 /api/setup 又得等 2.5s PowerShell）
         with self._conflict_lock:
             self._conflict_cache = None
             self._conflict_ts = 0.0
@@ -246,43 +255,106 @@ class App:
         info = self.conflict_info(net.get("dns_upstream") or "", force=True)
         return {"ok": True, "conflicts": info, "checked_at": info.get("checked_at") or time.time()}
 
-    def resolved(self):
+    def resolved(self, fresh=False):
         """带缓存：解析要调 PowerShell 探测网卡（每次 1-2 秒），
-        状态页每 1.5 秒轮询、流量页每 1 秒轮询，不缓存会把接口拖到几秒响应。"""
-        with self._cache_lock:
-            # 网卡/IP 在应用运行期间基本不变；冷解析约 1 秒，别每 15 秒重来
-            if self._cache is not None and time.time() - self._cache_ts < 600:
-                return self._cache
-        resolved, warns = config_mod.resolve(self.cfg(), allow_missing_console=True)
-        resolved["_mihomo_binary"] = config_mod.find_mihomo_binary(resolved)
-        with self._cache_lock:
-            self._cache = (resolved, warns)
-            self._cache_ts = time.time()
-        return resolved, warns
+        状态页每 1.5 秒轮询、流量页每 1 秒轮询，不缓存会把接口拖到几秒响应。
 
-    def supervisor(self):
-        resolved, _ = self.resolved()
+        空闲久了缓存过期（600s）时**不再阻塞请求**：先返回旧值、后台刷新一次
+        （stale-while-revalidate）；只有冷启动 / fresh=True 才同步解析，而且单飞
+        （同一时刻只跑一次 resolve）。旧实现里 5 个并发轮询各拉起一次 PowerShell，
+        每次 7.9s > UI 的 6s 超时 →「接口未响应」。"""
+        now = time.time()
+        with self._cache_lock:
+            cached = self._cache
+            ts = self._cache_ts
+        if cached is not None:
+            if not fresh:
+                if now - ts < 600:
+                    return cached
+                with self._cache_lock:
+                    kick = not self._refresh_running
+                    if kick:
+                        self._refresh_running = True
+                if kick:
+                    threading.Thread(target=self._refresh_resolved, daemon=True).start()
+                return cached
+            if now - ts < 3.0:
+                return cached
+        return self._resolve_single()
+
+    def _refresh_resolved(self):
+        try:
+            self._resolve_single()
+        except Exception:
+            pass
+        finally:
+            with self._cache_lock:
+                self._refresh_running = False
+
+    def _resolve_single(self):
+        with self._resolve_mutex:
+            with self._cache_lock:
+                if self._cache is not None and time.time() - self._cache_ts < 3.0:
+                    return self._cache
+            resolved, warns = config_mod.resolve(self.cfg(), allow_missing_console=True)
+            resolved["_mihomo_binary"] = config_mod.find_mihomo_binary(resolved)
+            with self._cache_lock:
+                self._cache = (resolved, warns)
+                self._cache_ts = time.time()
+            return resolved, warns
+
+    def supervisor(self, fresh=False):
+        # fresh=True 给启停动作：必须拿最新配置/网卡解析，不能拿过期缓存去起组件
+        resolved, _ = self.resolved(fresh=fresh)
         return sup_mod.Supervisor(resolved)
 
     def adapters(self):
+        """网卡列表（PowerShell 探测约 2.5s）；同样用 SWR + 单飞，过期不卡请求。"""
+        now = time.time()
         with self._adapters_lock:
-            if self._adapters_cache is not None and time.time() - self._adapters_ts < 120:
-                return self._adapters_cache
-        raw = netinfo.adapter_info()
-        out = []
-        for a in raw:
-            out.append({
-                "name": a.get("Name") or "",
-                "description": a.get("InterfaceDescription") or a.get("Description") or "",
-                "ip": a.get("Ip") or "",
-                "mac": a.get("MacAddress") or "",
-                "gateway": a.get("Gateway") or "",
-                "link_speed": a.get("LinkSpeed") or "",
-            })
-        with self._adapters_lock:
-            self._adapters_cache = out
-            self._adapters_ts = time.time()
-        return out
+            cached = self._adapters_cache
+            ts = self._adapters_ts
+        if cached is not None:
+            if now - ts < 120:
+                return cached
+            with self._adapters_lock:
+                kick = not self._adapters_refreshing
+                if kick:
+                    self._adapters_refreshing = True
+            if kick:
+                threading.Thread(target=self._refresh_adapters, daemon=True).start()
+            return cached
+        return self._adapters_single()
+
+    def _refresh_adapters(self):
+        try:
+            self._adapters_single()
+        except Exception:
+            pass
+        finally:
+            with self._adapters_lock:
+                self._adapters_refreshing = False
+
+    def _adapters_single(self):
+        with self._adapters_mutex:
+            with self._adapters_lock:
+                if self._adapters_cache is not None and time.time() - self._adapters_ts < 2.0:
+                    return self._adapters_cache
+            raw = netinfo.adapter_info()
+            out = []
+            for a in raw:
+                out.append({
+                    "name": a.get("Name") or "",
+                    "description": a.get("InterfaceDescription") or a.get("Description") or "",
+                    "ip": a.get("Ip") or "",
+                    "mac": a.get("MacAddress") or "",
+                    "gateway": a.get("Gateway") or "",
+                    "link_speed": a.get("LinkSpeed") or "",
+                })
+            with self._adapters_lock:
+                self._adapters_cache = out
+                self._adapters_ts = time.time()
+            return out
 
     def is_running(self):
         try:
@@ -518,59 +590,61 @@ class App:
         """已添加主机的实时在线状态（连接方式页/仪表盘每 2 秒轮询）。
 
         主动 ARP 探测已添加主机：在线 = 应答；缓存 = 只在 ARP 缓存；离线 = 都没有。
-        结果缓存 1 秒，避免多标签页/连点造成重复探测。"""
-        now = time.time()
-        with self._host_status_lock:
-            if not force and self._host_status is not None and now - self._host_status_ts < 1.0:
-                return self._host_status
-        try:
-            cfg = self.cfg()
-            hosts = self._hosts_from_cfg(cfg)
-            if not hosts:
-                res = {"ok": True, "hosts": [], "online": 0, "total": 0, "checked_at": time.time()}
-            else:
-                resolved, _ = self.resolved()
-                net = resolved["network"]
-                iface = net.get("interface") or ""
+        结果缓存 1 秒，避免多标签页/连点造成重复探测；探测本身串行化，
+        避免页面恢复时多个并发请求各开一轮 ARP（叠起来会拖到 2-3 秒）。"""
+        with self._host_probe_lock:
+            now = time.time()
+            with self._host_status_lock:
+                if not force and self._host_status is not None and now - self._host_status_ts < 1.0:
+                    return self._host_status
+            try:
+                cfg = self.cfg()
+                hosts = self._hosts_from_cfg(cfg)
+                if not hosts:
+                    res = {"ok": True, "hosts": [], "online": 0, "total": 0, "checked_at": time.time()}
+                else:
+                    resolved, _ = self.resolved()
+                    net = resolved["network"]
+                    iface = net.get("interface") or ""
 
-                def build(pr):
-                    out = []
-                    for i, h in enumerate(hosts):
-                        mac = netinfo.mac_norm(h["mac"])
-                        p = pr.get(mac) or {}
-                        state = p.get("state") or "offline"
-                        out.append({"mac": mac, "ip": h["ip"], "label": "主机%d" % (i + 1),
-                                    "state": state, "online": state == "online",
-                                    "cached": state == "cached", "ip_now": p.get("ip_now") or ""})
-                    return out
+                    def build(pr):
+                        out = []
+                        for i, h in enumerate(hosts):
+                            mac = netinfo.mac_norm(h["mac"])
+                            p = pr.get(mac) or {}
+                            state = p.get("state") or "offline"
+                            out.append({"mac": mac, "ip": h["ip"], "label": "主机%d" % (i + 1),
+                                        "state": state, "online": state == "online",
+                                        "cached": state == "cached", "ip_now": p.get("ip_now") or ""})
+                        return out
 
-                rows = build(netinfo.probe_hosts(iface, hosts, timeout=0.8))
-                with self._host_status_lock:
-                    prev = dict(self._host_states)
-                # 在线↔缓存/离线变化要复测一次确认：ARP 偶发丢包不应让 UI 来回跳
-                if prev and any(prev.get(x["mac"]) not in (None, x["state"]) for x in rows):
-                    rows2 = build(netinfo.probe_hosts(iface, hosts, timeout=0.8))
-                    by2 = {x["mac"]: x for x in rows2}
-                    for x in rows:
-                        old = prev.get(x["mac"])
-                        if old is not None and old != x["state"]:
-                            r2 = by2.get(x["mac"])
-                            if not r2 or r2["state"] != x["state"]:
-                                x["state"] = old
-                                x["online"] = old == "online"
-                                x["cached"] = old == "cached"
-                online = sum(1 for x in rows if x["state"] == "online")
-                with self._host_status_lock:
-                    self._host_states = {x["mac"]: x["state"] for x in rows}
-                res = {"ok": True, "hosts": rows, "online": online, "total": len(rows),
-                       "checked_at": time.time()}
-        except Exception as e:
-            res = {"ok": False, "hosts": [], "online": 0, "total": 0,
-                   "error": str(e), "checked_at": time.time()}
-        with self._host_status_lock:
-            self._host_status = res
-            self._host_status_ts = time.time()
-        return res
+                    rows = build(netinfo.probe_hosts(iface, hosts, timeout=0.8))
+                    with self._host_status_lock:
+                        prev = dict(self._host_states)
+                    # 在线↔缓存/离线变化要复测一次确认：ARP 偶发丢包不应让 UI 来回跳
+                    if prev and any(prev.get(x["mac"]) not in (None, x["state"]) for x in rows):
+                        rows2 = build(netinfo.probe_hosts(iface, hosts, timeout=0.8))
+                        by2 = {x["mac"]: x for x in rows2}
+                        for x in rows:
+                            old = prev.get(x["mac"])
+                            if old is not None and old != x["state"]:
+                                r2 = by2.get(x["mac"])
+                                if not r2 or r2["state"] != x["state"]:
+                                    x["state"] = old
+                                    x["online"] = old == "online"
+                                    x["cached"] = old == "cached"
+                    online = sum(1 for x in rows if x["state"] == "online")
+                    with self._host_status_lock:
+                        self._host_states = {x["mac"]: x["state"] for x in rows}
+                    res = {"ok": True, "hosts": rows, "online": online, "total": len(rows),
+                           "checked_at": time.time()}
+            except Exception as e:
+                res = {"ok": False, "hosts": [], "online": 0, "total": 0,
+                       "error": str(e), "checked_at": time.time()}
+            with self._host_status_lock:
+                self._host_status = res
+                self._host_status_ts = time.time()
+            return res
 
     def _apply_hosts_cache(self, hosts, cfg):
         with self._cache_lock:
@@ -921,6 +995,7 @@ class App:
             },
             "discover": self.discover_state(),
             "core_job": self.core_state(),
+            "npcap_job": self.npcap_job(),
         }
 
     def update_setup(self, body):
@@ -1189,6 +1264,58 @@ class App:
         except Exception:
             return {}
 
+    # ---------- 前置依赖（Npcap）一键安装 ----------
+
+    def npcap_job(self):
+        with self._npcap_lock:
+            return dict(self._npcap_job)
+
+    def start_npcap_install(self):
+        """从 npcap.com 下载官方安装包并启动其安装向导。
+
+        Npcap 免费版许可不允许随应用再分发、也没有静默安装参数，所以这里只做
+        「自动下载官方安装包 + 拉起安装向导（UAC 提权，用户点几下）」。
+        后台执行，立即返回；进度见 setup().npcap_job。"""
+        if os.path.exists(NPCAP_DLL):
+            return {"ok": True, "already": True}
+        with self._npcap_lock:
+            if self._npcap_job.get("running"):
+                return {"ok": True, "started": True, "job": dict(self._npcap_job)}
+            self._npcap_job = {"running": True, "done": False, "error": "",
+                               "message": "正在从 npcap.com 下载官方安装包…", "started": time.time()}
+        threading.Thread(target=self._npcap_worker, daemon=True).start()
+        return {"ok": True, "started": True}
+
+    def _npcap_set(self, message=""):
+        with self._npcap_lock:
+            j = dict(self._npcap_job)
+            j["message"] = message
+            self._npcap_job = j
+
+    def _npcap_worker(self):
+        err = ""
+        msg = ""
+        try:
+            run_dir = (self.resolved()[0].get("paths") or {}).get("run") or os.path.join(ROOT, "run")
+            os.makedirs(run_dir, exist_ok=True)
+            dest = os.path.join(run_dir, "npcap-setup.exe")
+            url = prereq.npcap_latest_url()
+            self._npcap_set(message="正在下载 Npcap 安装包（%s）…" % url)
+            prereq.download(url, dest, timeout=180)
+            self._npcap_set(message="下载完成，正在启动 Npcap 安装向导…")
+            try:
+                os.startfile(dest)  # ShellExecute：会触发 UAC 提权
+            except Exception:
+                subprocess.Popen([dest])
+            msg = "已启动 Npcap 安装向导：按提示点 Install 完成（需要管理员权限），装完回到这里点「刷新」"
+        except Exception as e:
+            err = str(e) or repr(e)
+        finally:
+            with self._npcap_lock:
+                self._npcap_job = {"running": False, "done": True, "error": err,
+                                   "message": err or msg,
+                                   "started": self._npcap_job.get("started", time.time())}
+
     def shutdown(self):
         """停止加速组件并关掉 HTTP 服务（Tauri 壳退出时调用）。"""
         try:
@@ -1218,6 +1345,18 @@ def make_handler(app):
                 with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                        "logs", "ui-access.log"), "a", encoding="utf-8") as f:
                     f.write(line)
+            except Exception:
+                pass
+
+        def _slow(self, t0):
+            """慢请求留痕（logs/slow.log，≥1.5s 才记），方便回头查「接口未响应」。"""
+            try:
+                dt = time.time() - t0
+                if dt < 1.5:
+                    return
+                with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                       "logs", "slow.log"), "a", encoding="utf-8") as f:
+                    f.write("[%s] %.2fs %s %s\n" % (time.strftime("%H:%M:%S"), dt, self.command, self.path))
             except Exception:
                 pass
 
@@ -1267,6 +1406,7 @@ def make_handler(app):
 
         def do_GET(self):
             self._note()
+            t0 = time.time()
             url = urllib.parse.urlparse(self.path)
             qs = urllib.parse.parse_qs(url.query)
             try:
@@ -1298,9 +1438,12 @@ def make_handler(app):
                     self._static(url.path)
             except Exception as e:
                 self._json({"error": str(e)}, 500)
+            finally:
+                self._slow(t0)
 
         def do_POST(self):
             self._note()
+            t0 = time.time()
             url = urllib.parse.urlparse(self.path)
             length = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(length) if length else b"{}"
@@ -1342,6 +1485,11 @@ def make_handler(app):
                         self._json(app.start_core_install(force=bool(body.get("force"))))
                     else:
                         self._json({"error": "unknown action"}, 400)
+                elif url.path == "/api/npcap":
+                    if body.get("action") == "install":
+                        self._json(app.start_npcap_install())
+                    else:
+                        self._json({"error": "unknown action"}, 400)
                 elif url.path == "/api/shutdown":
                     self._json({"ok": True})
                     threading.Thread(target=app.shutdown, daemon=True).start()
@@ -1349,6 +1497,8 @@ def make_handler(app):
                     self._json({"error": "unknown api"}, 404)
             except Exception as e:
                 self._json({"error": str(e)}, 500)
+            finally:
+                self._slow(t0)
 
     return Handler
 

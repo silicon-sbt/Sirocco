@@ -87,6 +87,20 @@ def orphan_filter(lines, root, sidecar, kinds=("relay", "dhcp", "mihomo")):
     return out
 
 
+def _tail_lines(path, n=3, max_bytes=16384):
+    """读日志最后 n 行：只读文件尾部（日志可能几十 MB，别每次 status 都全读）。"""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - max_bytes))
+            text = f.read().decode("utf-8", "ignore")
+        lines = [ln.rstrip() for ln in text.splitlines() if ln.strip()]
+        return lines[-n:]
+    except Exception:
+        return []
+
+
 def port_open(host, port, timeout=1.0):
     try:
         with socket.create_connection((host, int(port)), timeout=timeout):
@@ -499,22 +513,20 @@ class Supervisor:
         socks_ok = False
         if socks:
             host, _, port = socks.rpartition(":")
-            socks_ok = port_open(host or "127.0.0.1", port)
+            # 端口没开时 Windows 的 connect 要等超时才失败；0.25s 足够（开着时是毫秒级）。
+            # 旧值 1.0s + 下面 group_now 的 2s，曾让「停止状态」的 /api/status 也要 3 秒。
+            socks_ok = port_open(host or "127.0.0.1", port, timeout=0.25)
         tails = {}
         for name in ("mihomo", "relay", "dhcp"):
-            path = os.path.join(self.log_dir, name + ".log")
-            try:
-                with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                    lines = [ln.rstrip() for ln in f.readlines()[-3:]]
-                tails[name] = lines
-            except Exception:
-                tails[name] = []
+            tails[name] = _tail_lines(os.path.join(self.log_dir, name + ".log"), 3)
         node = ""
         group = (self.cfg.get("mihomo") or {}).get("group") or "节点选择"
-        try:
-            node = mihomo_mod.group_now(self.cfg["mihomo"]["controller"], group)
-        except Exception:
-            pass
+        if pids.get("mihomo"):
+            # 内核没在跑就别去连控制口：Windows 上连关闭的本地端口要等 ~2s，状态接口会被拖慢
+            try:
+                node = mihomo_mod.group_now(self.cfg["mihomo"]["controller"], group, timeout=0.8)
+            except Exception:
+                pass
         return {"components": rows, "socks_ready": socks_ok, "mode": mode,
                 "topology": (self.cfg.get("network") or {}).get("topology") or "same_lan_gateway",
                 "console": {"mac": net.get("console_mac"), "ip": net.get("console_ip"),

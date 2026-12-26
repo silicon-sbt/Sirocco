@@ -8,22 +8,28 @@
     .\install.ps1                 install the latest full installer (recommended)
     .\install.ps1 -Lite           install the smaller one (mihomo core is downloaded on first run)
     .\install.ps1 -NoLaunch       do not start Sirocco after install
-    .\install.ps1 -Version 0.2.0  install a specific version
+    .\install.ps1 -SkipPrereq     do not auto-install WebView2 / Npcap
+    .\install.ps1 -Version 0.2.1  install a specific version
     .\install.ps1 -Mirror https://gh-proxy.com/   use a GitHub download mirror
 
   What it does:
     1. downloads Sirocco-Setup.exe (or Sirocco-Setup-lite.exe) from the latest GitHub Release
     2. verifies its SHA-256 against SHA256SUMS.txt from the same release
     3. runs the installer silently (per-user install, no admin required)
-    4. launches Sirocco
+    4. prerequisites (unless -SkipPrereq):
+       - WebView2 Runtime missing -> installs Microsoft's Evergreen Bootstrapper silently
+       - Npcap missing -> downloads the official installer from npcap.com and opens its
+         setup wizard (Npcap's free edition has no silent switch and may not be bundled;
+         expect a UAC prompt - click Install, the script continues afterwards)
+    5. launches Sirocco
 
-  No admin rights, no Python needed. Npcap (https://npcap.com) is still required
-  for the data path and must be installed separately.
+  No Python needed. Only Npcap needs admin rights (its own installer asks for UAC).
 #>
 [CmdletBinding()]
 param(
     [switch]$Lite,
     [switch]$NoLaunch,
+    [switch]$SkipPrereq,
     [string]$Version = '',
     [string]$Mirror = ''
 )
@@ -71,6 +77,92 @@ function Save-File {
     } catch {
         Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
         return $false
+    }
+}
+
+function Test-WebView2Installed {
+    $keys = @(
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+        'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+        'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+    )
+    foreach ($k in $keys) {
+        if (Test-Path -LiteralPath $k) { return $true }
+    }
+    return $false
+}
+
+function Test-NpcapInstalled {
+    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\Npcap\wpcap.dll')) { return $true }
+    if (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\wpcap.dll')) { return $true }
+    return $false
+}
+
+function Get-NpcapUrl {
+    try {
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $html = (Invoke-WebRequest -UseBasicParsing -Uri 'https://npcap.com/' -TimeoutSec 20).Content
+        } finally {
+            $ErrorActionPreference = $prev
+        }
+        $ms = [regex]::Matches($html, 'npcap-(\d+(?:\.\d+)+)\.exe')
+        if ($ms.Count -gt 0) {
+            $vers = @()
+            foreach ($m in $ms) { $vers += $m.Groups[1].Value }
+            $best = $vers | Sort-Object { [version]$_ } -Descending | Select-Object -First 1
+            if ($best) { return "https://npcap.com/dist/npcap-$best.exe" }
+        }
+    } catch { }
+    return 'https://npcap.com/dist/npcap-1.90.exe'
+}
+
+function Install-WebView2Prereq {
+    if (Test-WebView2Installed) { return }
+    Write-Host 'WebView2 Runtime not found - installing (silent, needs internet) ...'
+    $wv = Join-Path $tmp 'MicrosoftEdgeWebview2Setup.exe'
+    if (Save-File -Url 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $wv) {
+        try {
+            $prev = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            $p = Start-Process -FilePath $wv -ArgumentList '/silent', '/install' -Wait -PassThru
+            $ErrorActionPreference = $prev
+            Write-Host ("  WebView2 bootstrapper exit code: " + $p.ExitCode)
+        } catch {
+            Write-Host ("  WARN: WebView2 install: " + $_.Exception.Message) -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host '  WARN: could not download WebView2 bootstrapper' -ForegroundColor Yellow
+    }
+    if (-not (Test-WebView2Installed)) {
+        Write-Host '  WARN: WebView2 still missing - install it from https://developer.microsoft.com/microsoft-edge/webview2/' -ForegroundColor Yellow
+    }
+}
+
+function Install-NpcapPrereq {
+    if (Test-NpcapInstalled) { return }
+    Write-Host ''
+    Write-Host 'Npcap is not installed (required for capture/injection; free edition is not bundled).' -ForegroundColor Yellow
+    $np = Join-Path $tmp 'npcap-setup.exe'
+    $url = Get-NpcapUrl
+    Write-Host "  downloading official Npcap installer: $url"
+    if (-not (Save-File -Url $url -OutFile $np)) {
+        Write-Host '  WARN: could not download Npcap installer. Get it at https://npcap.com/#download' -ForegroundColor Yellow
+        return
+    }
+    try { Unblock-File -LiteralPath $np -ErrorAction SilentlyContinue } catch { }
+    Write-Host '  launching Npcap setup wizard (UAC / admin required; click Install, then this continues) ...' -ForegroundColor Yellow
+    try {
+        $p2 = Start-Process -FilePath $np -PassThru
+        $p2.WaitForExit()
+        Write-Host ("  Npcap setup exit code: " + $p2.ExitCode)
+    } catch {
+        Write-Host ("  WARN: could not launch Npcap setup: " + $_.Exception.Message) -ForegroundColor Yellow
+    }
+    if (-not (Test-NpcapInstalled)) {
+        Write-Host '  NOTE: Npcap is still not detected. Install it from https://npcap.com/#download, then start Sirocco.' -ForegroundColor Yellow
+        Write-Host '        (Or later in Sirocco > First setup > one-click install Npcap.)' -ForegroundColor Yellow
     }
 }
 
@@ -147,17 +239,14 @@ function Invoke-SiroccoInstall {
     }
     Write-Host "  installed to $exe"
 
+    if (-not $SkipPrereq) {
+        Install-WebView2Prereq
+        Install-NpcapPrereq
+    }
+
     if (-not $NoLaunch) {
         Start-Process -FilePath $exe
         Write-Host '  Sirocco launched'
-    }
-
-    $npcap = (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\Npcap\wpcap.dll')) -or (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\wpcap.dll'))
-    if (-not $npcap) {
-        Write-Host ''
-        Write-Host 'NOTE: Npcap was not found. Sirocco needs Npcap to capture console traffic.' -ForegroundColor Yellow
-        Write-Host '      Install it (tick "Npcap" when installing Wireshark), then start Sirocco:' -ForegroundColor Yellow
-        Write-Host '      https://npcap.com/#download' -ForegroundColor Yellow
     }
 
     try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue } catch { }
@@ -165,10 +254,12 @@ function Invoke-SiroccoInstall {
     Write-Host 'Done. Enjoy Sirocco.' -ForegroundColor Green
 }
 
-try {
-    Invoke-SiroccoInstall
-} catch {
-    Write-Host ''
-    Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
-    Write-Host 'Nothing important was changed. For manual download see: https://github.com/silicon-sbt/Sirocco/releases' -ForegroundColor Red
+if (-not $env:SIROCCO_INSTALL_NO_RUN) {
+    try {
+        Invoke-SiroccoInstall
+    } catch {
+        Write-Host ''
+        Write-Host ("ERROR: " + $_.Exception.Message) -ForegroundColor Red
+        Write-Host 'Nothing important was changed. For manual download see: https://github.com/silicon-sbt/Sirocco/releases' -ForegroundColor Red
+    }
 }

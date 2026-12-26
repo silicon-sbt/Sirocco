@@ -130,9 +130,9 @@ def select_node(controller, group, node, retries=10):
     raise RuntimeError("固定节点失败：%s" % last)
 
 
-def group_now(controller, group):
+def group_now(controller, group, timeout=4):
     try:
-        info = api(controller, "/proxies/%s" % urllib.parse.quote(group))
+        info = api(controller, "/proxies/%s" % urllib.parse.quote(group), timeout=timeout)
         return info.get("now") or ""
     except Exception:
         return ""

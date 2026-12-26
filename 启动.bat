@@ -7,7 +7,7 @@ cd /d "%~dp0"
 set "EXE="
 if exist "%~dp0Sirocco.exe" set "EXE=%~dp0Sirocco.exe"
 if not defined EXE if exist "%~dp0shell\src-tauri\target\release\sirocco-shell.exe" set "EXE=%~dp0shell\src-tauri\target\release\sirocco-shell.exe"
-if not defined EXE if exist "%~dp0dist\Sirocco-0.2.0-portable\Sirocco.exe" set "EXE=%~dp0dist\Sirocco-0.2.0-portable\Sirocco.exe"
+if not defined EXE if exist "%~dp0dist\Sirocco-0.2.1-portable\Sirocco.exe" set "EXE=%~dp0dist\Sirocco-0.2.1-portable\Sirocco.exe"
 
 rem Already running? Bring the existing window to front instead of opening a second one.
 tasklist /FI "IMAGENAME eq sirocco-shell.exe" 2>NUL | find /I "sirocco-shell.exe" >NUL

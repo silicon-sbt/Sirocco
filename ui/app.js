@@ -241,8 +241,14 @@
       ? (onlineN != null ? ("在线 " + onlineN + " 台") : (hosts.length + " 台"))
       : (conSet ? (con.ip || "—") : "—");
   }
+  var statusBusy = false;
+  var statusFail = 0;
   function pollStatus() {
-    api("/api/status", { timeout: 6000 }).then(function (st) {
+    if (statusBusy) return;   // 上一次请求还没回来就不再发：慢的时候别让请求叠罗汉
+    statusBusy = true;
+    api("/api/status", { timeout: 8000 }).then(function (st) {
+      statusBusy = false;
+      statusFail = 0;
       var prev = state.action || "";
       var now = (st && st.action) || "";
       var err = (st && st.action_error) || "";
@@ -258,7 +264,10 @@
       }
       if (!err) state.lastActionError = "";
     }).catch(function () {
-      $("status-text").textContent = "接口未响应";
+      statusBusy = false;
+      statusFail++;
+      // 单次抖动不吓人：连续 2 次失败才显示「接口未响应」；下次成功 renderStatus 会自动恢复
+      if (statusFail >= 2) $("status-text").textContent = "接口未响应";
     });
   }
 
@@ -290,8 +299,14 @@
     drawChart();
     drawSideChart();
   }
+  var trafficBusy = false;
   function pollTraffic() {
-    api("/api/traffic", { timeout: 6000 }).then(renderTraffic).catch(function () {});
+    if (trafficBusy) return;
+    trafficBusy = true;
+    api("/api/traffic", { timeout: 8000 }).then(function (d) {
+      trafficBusy = false;
+      renderTraffic(d);
+    }).catch(function () { trafficBusy = false; });
   }
 
   /* ---------------- chart ---------------- */
@@ -466,6 +481,10 @@
         state.coreBusy = true;
         pollCore();
       }
+      if (data.npcap_job && data.npcap_job.running) {
+        if (state.npcapTimer) clearTimeout(state.npcapTimer);
+        state.npcapTimer = setTimeout(function () { state.npcapTimer = null; loadSetup(true); }, 1500);
+      }
       renderSystem();
       renderConnect();
     }).catch(function (e) {
@@ -566,7 +585,7 @@
     $("s-python").textContent = sys.python || "—";
     $("s-speed").textContent = sys.link_speed || "—";
     $("s-corever").textContent = (sys.mihomo || "—") + (sys.mihomo_bundled ? "（自带）" : "");
-    $("s-npcap").textContent = s.npcap ? "已安装" : "未安装（必须，装 Wireshark 时勾选 Npcap）";
+    $("s-npcap").textContent = s.npcap ? "已安装" : "未安装（必需；去「首次设置」点「一键下载并安装 Npcap」）";
     $("s-npcap2").textContent = s.npcap ? "已安装" : "未安装";
     var prof = s.profile || {};
     $("s-profile").textContent = prof.exists ? (prof.source + " · " + modeLabel(prof.mode)) : "未配置";
@@ -698,9 +717,19 @@
     } else if (state.coreJob && state.coreJob.error) {
       cn.textContent = "内核下载失败：" + state.coreJob.error;
     }
-    $("setup-npcap-note").hidden = !!s.npcap;
-    $("setup-npcap-note").textContent = s.npcap ? "" :
-      "未检测到 Npcap：抓帧注入依赖它。请安装 Npcap（Wireshark 安装包可勾选，或 npcap.com 下载），装完重启应用。";
+    var npcapJob = s.npcap_job || {};
+    var npcapBusy = !!npcapJob.running;
+    $("setup-npcap-row").hidden = !!s.npcap;
+    $("btn-install-npcap").textContent = npcapBusy ? "正在准备 Npcap 安装包…" : "一键下载并安装 Npcap";
+    $("btn-install-npcap").disabled = npcapBusy;
+    var npnote = "";
+    if (!s.npcap) {
+      if (npcapBusy) npnote = npcapJob.message || "正在下载 Npcap 安装包…";
+      else if (npcapJob.done && npcapJob.error) npnote = "Npcap 下载/启动失败：" + npcapJob.error;
+      else if (npcapJob.done && npcapJob.message) npnote = npcapJob.message;
+      else npnote = "未检测到 Npcap（抓帧注入依赖它，不随 Sirocco 分发）。点左边按钮会自动从 npcap.com 下载官方安装包并打开安装向导（需要管理员权限），装完点「刷新」。";
+    }
+    $("setup-npcap-note").textContent = npnote;
 
     var missing = s.missing || [];
     var stepsOk = [adapterDone, conDone, subDone, core.found].filter(Boolean).length;
@@ -1361,6 +1390,28 @@
     });
   }
   $("btn-install-core").addEventListener("click", startCoreInstall);
+
+  function startNpcapInstall() {
+    var btn = $("btn-install-npcap");
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "正在准备 Npcap 安装包…";
+    toast("正在从 npcap.com 下载官方安装包…", 3000);
+    api("/api/npcap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "install" })
+    }).then(function (res) {
+      if (res && res.already) { toast("Npcap 已安装", 2500); loadSetup(true); return; }
+      if (res && res.error) toast("启动失败：" + res.error, 5000);
+      loadSetup(true);
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = "一键下载并安装 Npcap";
+      toast("启动失败：" + e, 4500);
+    });
+  }
+  $("btn-install-npcap").addEventListener("click", startNpcapInstall);
 
   $("btn-discover").addEventListener("click", openScanModal);
   $("btn-discover-dash").addEventListener("click", openScanModal);
@@ -2535,8 +2586,16 @@
   pollTraffic();
   loadSetup(true);
   startConflictPoll();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { pollConflicts(); pollStatus(); pollTraffic(); pollHostStatus(); } });
-  window.addEventListener("focus", function () { pollConflicts(); pollStatus(); pollHostStatus(); });
+  var lastWakeRefresh = 0;
+  function refreshAfterWake() {
+    // 熄屏/休眠恢复时 visibilitychange 和 focus 常一起触发：去重，避免同一秒打 4-6 个请求
+    var t = Date.now();
+    if (t - lastWakeRefresh < 800) return;
+    lastWakeRefresh = t;
+    pollConflicts(); pollStatus(); pollTraffic(); pollHostStatus();
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshAfterWake(); });
+  window.addEventListener("focus", refreshAfterWake);
   setInterval(pollStatus, 1500);
   setInterval(pollTraffic, 1000);
   setInterval(function () {
