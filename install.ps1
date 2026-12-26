@@ -47,32 +47,72 @@ function Get-DownloadUrls {
     return $urls
 }
 
+function Get-ProxyList {
+    $out = @()
+    foreach ($n in 'HTTPS_PROXY', 'https_proxy', 'HTTP_PROXY', 'http_proxy', 'ALL_PROXY', 'all_proxy') {
+        $v = [Environment]::GetEnvironmentVariable($n)
+        if ($v) { $out += $v }
+    }
+    try {
+        $v = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction SilentlyContinue
+        if ($v -and $v.ProxyEnable -eq 1 -and $v.ProxyServer) {
+            $s = [string]$v.ProxyServer
+            if ($s -match '=') {
+                $https = $null; $any = $null
+                foreach ($part in $s.Split(';')) {
+                    if ($part -match '^https?=(.+)$') {
+                        $any = $Matches[1]
+                        if ($part -match '^https=') { $https = $Matches[1] }
+                    }
+                }
+                if ($https) { $out += ('http://' + ($https -replace '^https?://', '')) }
+                elseif ($any) { $out += ('http://' + ($any -replace '^https?://', '')) }
+            } else {
+                $out += ($s -replace '^https?://', 'http://')
+            }
+        }
+    } catch { }
+    return @($out | Select-Object -Unique)
+}
+
 function Save-File {
     param([string]$Url, [string]$OutFile)
     $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+    $proxies = @(Get-ProxyList)
     if ($curl) {
         # PS 5.1 turns native stderr into a terminating error while
         # $ErrorActionPreference is Stop - keep it Continue here so a failed
-        # attempt (e.g. direct GitHub blocked) falls through to the mirrors.
+        # attempt falls through to the next transport / mirror.
         $prev = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
-        $code = 1
-        try {
-            & $curl.Source -L --fail --retry 2 --retry-delay 1 --connect-timeout 20 --max-time 900 -s -S -o $OutFile $Url 2>$null
-            $code = $LASTEXITCODE
-        } catch {
+        $targets = @()
+        foreach ($px in $proxies) { $targets += $px }
+        $targets += ''   # direct (last)
+        foreach ($px in $targets) {
             $code = 1
-        } finally {
-            $ErrorActionPreference = $prev
+            try {
+                if ($px) {
+                    # --speed-limit/--speed-time: abort stalled transfers quickly so we
+                    # fail over to the next mirror instead of hanging for minutes.
+                    & $curl.Source -L --fail --retry 1 --retry-delay 1 --connect-timeout 15 --speed-limit 2048 --speed-time 12 --max-time 600 -s -S -x $px -o $OutFile $Url 2>$null
+                } else {
+                    & $curl.Source -L --fail --retry 1 --retry-delay 1 --connect-timeout 15 --speed-limit 2048 --speed-time 12 --max-time 600 -s -S -o $OutFile $Url 2>$null
+                }
+                $code = $LASTEXITCODE
+            } catch {
+                $code = 1
+            }
+            if ($code -eq 0 -and (Test-Path -LiteralPath $OutFile) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0)) {
+                $ErrorActionPreference = $prev
+                return $true
+            }
+            Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
         }
-        if ($code -eq 0 -and (Test-Path -LiteralPath $OutFile) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0)) {
-            return $true
-        }
-        Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
-        return $false
+        $ErrorActionPreference = $prev
     }
+    # fallback: Invoke-WebRequest (uses the system proxy / WinINET automatically)
     try {
-        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $OutFile -TimeoutSec 900
+        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $OutFile -TimeoutSec 600
         return ((Test-Path -LiteralPath $OutFile) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0))
     } catch {
         Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
