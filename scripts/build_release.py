@@ -25,6 +25,7 @@ r"""构建 Sirocco 发布包：自包含便携版 zip + 安装包 exe（完整 /
 """
 import argparse
 import glob
+import hashlib
 import json
 import os
 import shutil
@@ -243,6 +244,51 @@ def dir_size(path):
     return total
 
 
+def assemble_release(dist_dir, version):
+    """Build the upload set for a GitHub Release into dist/release/.
+
+    Stable, unversioned names (Sirocco-Setup.exe / -lite.exe / portable.zip) make
+    https://github.com/<repo>/releases/latest/download/<name> work forever, so
+    users get a one-click download link that never needs updating.
+    """
+    rel = os.path.join(dist_dir, "release")
+    if os.path.isdir(rel):
+        shutil.rmtree(rel)
+    os.makedirs(rel)
+    src = {
+        "full": os.path.join(dist_dir, "Sirocco-Setup-%s.exe" % version),
+        "lite": os.path.join(dist_dir, "Sirocco-Setup-%s-lite.exe" % version),
+        "zip": os.path.join(dist_dir, "Sirocco-%s-portable.zip" % version),
+    }
+    pairs = [
+        (src["full"], "Sirocco-Setup-%s.exe" % version, "Sirocco-Setup.exe"),
+        (src["lite"], "Sirocco-Setup-%s-lite.exe" % version, "Sirocco-Setup-lite.exe"),
+        (src["zip"], "Sirocco-%s-portable.zip" % version, "Sirocco-portable.zip"),
+    ]
+    for path, vname, stable in pairs:
+        if not os.path.exists(path):
+            raise RuntimeError("缺少构建产物：%s" % path)
+        shutil.copy2(path, os.path.join(rel, vname))
+        shutil.copy2(path, os.path.join(rel, stable))
+    inst = os.path.join(ROOT, "install.ps1")
+    if os.path.exists(inst):
+        shutil.copy2(inst, os.path.join(rel, "install.ps1"))
+    else:
+        log("WARN: install.ps1 不存在，发布目录里将没有一键安装脚本")
+    sums = []
+    for name in sorted(os.listdir(rel)):
+        p = os.path.join(rel, name)
+        h = hashlib.sha256()
+        with open(p, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        sums.append("%s  %s" % (h.hexdigest(), name))
+    with open(os.path.join(rel, "SHA256SUMS.txt"), "w", encoding="ascii", newline="\n") as f:
+        f.write("\n".join(sums) + "\n")
+    log("release dir: %s (%d files, %.1f MB)" % (rel, len(os.listdir(rel)), dir_size(rel) / 1048576.0))
+    return rel
+
+
 def main():
     global VERSION
     ap = argparse.ArgumentParser(description="构建 Sirocco 发布包")
@@ -252,8 +298,13 @@ def main():
     ap.add_argument("--no-lite", action="store_true", help="不构建精简安装包（不含内核）")
     ap.add_argument("--no-zip", action="store_true", help="不打便携版 zip")
     ap.add_argument("--keep-stage", action="store_true", help="把完整 stage 复制到 dist/Sirocco-<ver>-portable/")
+    ap.add_argument("--assemble-only", action="store_true", help="不重新构建，只用 dist/ 已有产物生成 dist/release/（发布上传目录）")
     args = ap.parse_args()
     VERSION = args.version
+
+    if args.assemble_only:
+        assemble_release(os.path.join(ROOT, "dist"), VERSION)
+        return 0
 
     if not os.path.exists(SHELL_EXE):
         raise RuntimeError("找不到桌面壳：%s（先 cd shell; npx tauri build --no-bundle）" % SHELL_EXE)
@@ -310,6 +361,7 @@ def main():
     log("done:")
     for k, v in results.items():
         print("  %-12s %s (%.1f MB)" % (k, v, os.path.getsize(v) / 1048576.0))
+    assemble_release(dist, VERSION)
     return 0
 
 

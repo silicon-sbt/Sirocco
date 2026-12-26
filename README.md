@@ -16,6 +16,8 @@
 [![Issues](https://img.shields.io/github/issues/silicon-sbt/Sirocco)](https://github.com/silicon-sbt/Sirocco/issues)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/silicon-sbt/Sirocco/pulls)
 
+[![一键下载](https://img.shields.io/badge/%E2%AC%87%20%E4%B8%80%E9%94%AE%E4%B8%8B%E8%BD%BD-Sirocco--Setup.exe-2ea043?style=for-the-badge)](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe) [![下载页](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E9%A1%B5-silicon--sbt.github.io%2FSirocco-3b82f6?style=for-the-badge)](https://silicon-sbt.github.io/Sirocco/)
+
 让 **Switch / PS5 / Xbox** 通过 PC 上的代理上网，**主机侧零配置**：不用改主机网络设置、不用装证书、不用开热点；主机连上同一个 WiFi，流量就自动经过 PC 上的 mihomo。
 
 - 形态：Windows 上运行三个用户态组件（DHCP 抢答 / Npcap 二层中继 / mihomo 边车），**不改 IP、不改路由、不改 DNS、不开 IP 转发、不装驱动**
@@ -23,15 +25,32 @@
 - 订阅 / YAML / 规则 / 策略组与 Clash 生态兼容；节点下拉、延迟、NAT 类型检测、实时冲突检测、浅色 / 深色主题
 - 开源（GPL-3.0），先 Windows，Android 后续
 
-> 仓库：<https://github.com/silicon-sbt/Sirocco> · 发布包见 [Releases](https://github.com/silicon-sbt/Sirocco/releases)
+> 仓库：<https://github.com/silicon-sbt/Sirocco> · 下载页：<https://silicon-sbt.github.io/Sirocco/> · 发布包见 [Releases](https://github.com/silicon-sbt/Sirocco/releases)
 
 ## 安装
 
-### 安装包（推荐）
+### 一键安装（推荐）
 
-下载并运行 **Sirocco-Setup-0.2.0.exe**（见 [Releases](https://github.com/silicon-sbt/Sirocco/releases/tag/v0.2.0)）。
+在 PowerShell 里粘贴这一行，回车：
 
-> 想要更小的安装包：**Sirocco-Setup-0.2.0-lite.exe**（约 14 MB，不含 mihomo 内核 / geodata；首次启动按「首次设置」在线下载）。
+```powershell
+irm https://github.com/silicon-sbt/Sirocco/releases/latest/download/install.ps1 | iex
+```
+
+自动完成：下载最新版完整安装包 → 校验 SHA-256 → 静默安装 → 启动 Sirocco。
+
+不想敲命令就直接点（链接永远指向最新版）：
+
+- **[⬇ 下载 Sirocco-Setup.exe](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe)** · 完整版，约 36 MB
+- [Sirocco-Setup-lite.exe](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup-lite.exe) · 精简版，约 14 MB（不含 mihomo 内核 / geodata；首次启动按「首次设置」在线下载）
+- [Sirocco-portable.zip](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip) · 便携版，约 52 MB
+
+> **GitHub 打不开 / 很慢**：在链接前加镜像前缀，如 `https://gh-proxy.com/https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe`；脚本自带 `gh-proxy.com` / `ghproxy.net` / `gh.llkk.cc` 回退，也可 `install.ps1 -Mirror <前缀>`。
+> 脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.0`（指定版本）。
+
+### 手动下载 / 旧版本
+
+到 [Releases](https://github.com/silicon-sbt/Sirocco/releases) 选具体版本：`Sirocco-Setup-<版本>.exe` / `-lite.exe` / `-portable.zip`，校验和见 `SHA256SUMS.txt`（同一个文件同时提供稳定文件名 `Sirocco-Setup.exe` 等，方便 `latest/download` 永久链接）。
 
 - 系统：**Windows 10 / 11 x64**
 - **Npcap**：需要单独安装（抓帧 / 注入用；安装 Wireshark 时勾选 Npcap，或到 <https://npcap.com/#download> 下载）。Npcap 不随 Sirocco 分发；安装器会检测并在缺失时给出提示
@@ -41,7 +60,7 @@
 
 ### 便携版
 
-下载 **Sirocco-0.2.0-portable.zip**，解压到任意目录，双击 **Sirocco.exe** 即可（同样需要 Npcap + WebView2；不写系统目录，配置与日志在程序目录内）。
+下载 **[Sirocco-portable.zip](https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip)**，解压到任意目录，双击 **Sirocco.exe** 即可（同样需要 Npcap + WebView2；不写系统目录，配置与日志在程序目录内）。
 
 ## 首次使用
 

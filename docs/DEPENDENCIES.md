@@ -53,6 +53,8 @@ python scripts/build_release.py             # 组装运行时 → 便携 zip + �
 - `runtime/python/`（解压后的内置运行时；`python312._pth` 指向 `Lib\site-packages` 与程序根目录）
 - `inno-setup/ISCC.exe`（Inno Setup 6 编译器）与中文语言文件 `ChineseSimplified.isl`
 - 产物输出到 `dist/`：`Sirocco-0.2.0-portable.zip`、`Sirocco-Setup-0.2.0.exe`、`Sirocco-Setup-0.2.0-lite.exe`
+- 发布上传目录 `dist/release/`：同时放版本名与**稳定名**（`Sirocco-Setup.exe`、`Sirocco-Setup-lite.exe`、`Sirocco-portable.zip`，供 `releases/latest/download/<name>` 永久链接）、`install.ps1`（一键安装脚本）与 `SHA256SUMS.txt`；`python scripts/build_release.py --assemble-only` 可用已有 `dist/` 产物只重建这个目录
+- 发版：`gh release create v<ver> dist/release/* --title "Sirocco <ver>" --notes-file <notes>`（或 `gh release upload v<ver> dist/release/* --clobber` 覆盖已有 release）；大文件经代理上传不稳定时，用 `curl --http1.1 -H 'Expect:' --limit-rate 500k` 逐个大文件上传更稳
 
 ## 4. 版本与校验来源
 

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sirocco · 主机加速器 — 下载</title>
+<meta name="description" content="Sirocco：让 Switch / PS5 / Xbox 通过 PC 上的代理上网，主机侧零配置。Windows 一键安装。" />
+<link rel="icon" href="assets/favicon.ico" />
+<style>
+  :root {
+    --bg: #0f1012; --panel: #16171a; --border: #26272c; --text: #e9eaee; --muted: #8b8d96;
+    --accent: #3b82f6; --amber: #f5b74a; --green: #2ea043;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(1200px 500px at 70% -10%, rgba(245,183,74,.10), transparent 60%),
+      radial-gradient(900px 500px at 15% 0%, rgba(59,130,246,.12), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    line-height: 1.65; min-height: 100vh;
+  }
+  a { color: #7db4ff; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 56px 22px 40px; }
+  .hero { text-align: center; }
+  .hero img.lockup { width: min(520px, 88vw); height: auto; margin-bottom: 18px; }
+  .tagline { font-size: 18px; color: #c7cad3; margin: 0 auto 26px; max-width: 660px; }
+  .tagline b { color: #fff; font-weight: 650; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border-radius: 14px; padding: 15px 28px; font-size: 17px; font-weight: 650;
+    transition: transform .08s ease, filter .12s ease; border: 1px solid transparent;
+  }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-primary { background: linear-gradient(180deg, #3f97ff, #2b7bf0); color: #fff; box-shadow: 0 10px 30px rgba(43,123,240,.35); }
+  .btn-ghost { background: rgba(255,255,255,.04); border-color: var(--border); color: var(--text); font-size: 14px; padding: 11px 18px; border-radius: 12px; }
+  .btn-ghost:hover { background: rgba(255,255,255,.08); }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 22px; }
+  .card { background: rgba(22,23,26,.86); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; margin-top: 26px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; letter-spacing: .3px; }
+  .card p { margin: 6px 0; font-size: 14px; color: #c9ccd5; }
+  .code {
+    display: flex; align-items: center; gap: 10px; margin-top: 10px;
+    background: #0b0c0e; border: 1px solid var(--border); border-radius: 11px; padding: 10px 12px;
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace; font-size: 12.5px; color: #d7e2f5; overflow-x: auto;
+  }
+  .code code { flex: 1; white-space: nowrap; }
+  .copy { flex: none; background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 11px; font-size: 12px; cursor: pointer; }
+  .copy:hover { background: rgba(255,255,255,.12); }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .step { background: rgba(255,255,255,.03); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 13px; color: #c9ccd5; }
+  .step b { display: block; color: #fff; font-size: 13.5px; margin-bottom: 3px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .note b { color: #c9ccd5; font-weight: 600; }
+  ul.req { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: #c9ccd5; }
+  ul.req li { margin: 4px 0; }
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 38px; padding-bottom: 30px; }
+  footer a { color: #8b8d96; }
+  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } .wrap { padding-top: 34px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <img class="lockup" src="assets/lockup-white.png" alt="Sirocco · 主机加速器" />
+    <p class="tagline">让 <b>Switch / PS5 / Xbox</b> 通过 PC 上的代理上网 —— <b>主机侧零配置</b>：不用改主机网络设置、不用装证书、不用开热点。</p>
+
+    <a class="btn btn-primary" href="https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe">⬇ 一键下载安装包（约 36 MB）</a>
+    <div class="sub">Windows 10 / 11 x64 · 免安装 Python · 每个用户目录安装，无需管理员权限</div>
+
+    <div class="row">
+      <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup-lite.exe">精简版 · 14 MB</a>
+      <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip">便携版 zip</a>
+      <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco">GitHub 仓库</a>
+      <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco/releases">全部版本 / 校验和</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>更喜欢一行命令？</h2>
+    <p>在 PowerShell 里粘贴下面这行、回车：自动下载最新版 → 校验 SHA-256 → 静默安装 → 启动。</p>
+    <div class="code"><code id="oneline">irm https://github.com/silicon-sbt/Sirocco/releases/latest/download/install.ps1 | iex</code><button class="copy" id="copybtn" onclick="copyCmd()">复制</button></div>
+    <p class="note">GitHub 打不开 / 很慢时，在链接前加镜像前缀，例如 <code>https://gh-proxy.com/https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe</code>（脚本自带 <code>gh-proxy.com</code> / <code>ghproxy.net</code> / <code>gh.llkk.cc</code> 回退）。</p>
+  </div>
+
+  <div class="card">
+    <h2>三步用起来</h2>
+    <div class="steps">
+      <div class="step"><b>1. 安装并打开</b>下载安装包、下一步装好，打开 Sirocco。</div>
+      <div class="step"><b>2. 首次设置</b>按引导走：网卡 → 发现主机 → 导入订阅 → 下载内核。</div>
+      <div class="step"><b>3. 主机连同一 WiFi</b>在主机 WiFi 里「忘记此网络」再重连，就自动走 PC 的代理。</div>
+    </div>
+    <p class="note">详细步骤见 <a href="https://github.com/silicon-sbt/Sirocco#首次使用">README</a> · 原理与实测见 <a href="https://github.com/silicon-sbt/Sirocco/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a></p>
+  </div>
+
+  <div class="card">
+    <h2>装之前先看</h2>
+    <ul class="req">
+      <li><b>Npcap</b>（必需，不随包分发）：抓帧 / 注入用；装 Wireshark 时勾选 Npcap，或到 <a href="https://npcap.com/#download">npcap.com</a> 下载。<b>WebView2 Runtime</b>：Win11 自带，Win10 缺失时安装器会提示。</li>
+      <li><b>没有代码签名</b>：首次运行可能被 SmartScreen 拦一下 —— 点「更多信息 → 仍要运行」。</li>
+      <li><b>其他代理软件的 TUN 模式要关</b>（Clash Verge 可以继续开、系统代理可保留）；Sirocco 会实时检测并提示。</li>
+      <li>出口节点 / 订阅自备；建议用 Hysteria2 节点（主机 NAT 类型更可能是 A / B）。</li>
+    </ul>
+  </div>
+
+  <footer>
+    Sirocco（原 Aegis）· GPL-3.0 · <a href="https://github.com/silicon-sbt/Sirocco">github.com/silicon-sbt/Sirocco</a>
+  </footer>
+</div>
+<script>
+function copyCmd() {
+  var t = document.getElementById('oneline').textContent;
+  var b = document.getElementById('copybtn');
+  function done() { b.textContent = '已复制 ✓'; setTimeout(function () { b.textContent = '复制'; }, 1600); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(t).then(done, fallback);
+  } else { fallback(); }
+  function fallback() {
+    var ta = document.createElement('textarea');
+    ta.value = t; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { b.textContent = '请手动复制'; }
+    document.body.removeChild(ta);
+  }
+}
+</script>
+</body>
+</html>
