@@ -49,3 +49,7 @@ Thumbs.db
 /.local/
 /%SystemDrive%/
 
+
+# logo 素材包只放本地（不进仓库）
+/logo/
+
