@@ -19,6 +19,7 @@
     </div>
 
     <nav class="nav" id="nav">
+      <span class="nav-glider" id="nav-glider" aria-hidden="true"></span>
       <a class="nav-item active" href="#dashboard" data-page="dashboard">
         <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
         <span>仪表盘</span>
@@ -56,7 +57,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
         <span id="theme-label">切换外观</span>
       </button>
-      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.2 · GPL-3.0</button>
+      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.3 · GPL-3.0</button>
     </div>
   </aside>
 
@@ -72,6 +73,11 @@
     </header>
 
     <div class="notice conflict" id="net-conflict" hidden></div>
+
+    <div class="action-progress" id="action-progress" hidden>
+      <span class="txt" id="action-progress-text">—</span>
+      <div class="bar"><i></i></div>
+    </div>
 
     <section class="page active" id="page-dashboard">
       <div class="actionbar top-actions">
@@ -349,7 +355,7 @@
           <button class="btn btn-primary" id="btn-sub-new">新建</button>
         </div>
         <div class="sub-hint-row">
-          <span class="hint" style="margin:0">点卡片切换当前订阅；↻ 刷新；订阅缓存保存在本地（节点凭据不入库）。</span>
+          <span class="hint" style="margin:0">点卡片切换当前订阅；启动时直接用缓存，想拿最新节点点卡片右上角 ↻ 刷新；订阅缓存保存在本地（节点凭据不入库）。</span>
           <button class="link-btn" id="btn-sub-verge">从 Clash Verge 导入全部</button>
         </div>
         <div class="sub-grid" id="sub-grid"></div>

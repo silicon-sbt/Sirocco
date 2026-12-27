@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest import mock
 
@@ -342,3 +343,29 @@ class ConflictDetectTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SpeedLabelTest(unittest.TestCase):
+    def test_speed_label_matches_link_speed_text(self):
+        from sirocco import netinfo
+        self.assertEqual(netinfo._speed_label(100000000), "100 Mbps")
+        self.assertEqual(netinfo._speed_label(1000000000), "1 Gbps")
+        self.assertEqual(netinfo._speed_label(2500000000), "2.5 Gbps")
+        self.assertEqual(netinfo._speed_label(866700000), "866.7 Mbps")
+        self.assertEqual(netinfo._speed_label(0), "")
+
+    def test_native_adapters_returns_none_off_windows(self):
+        from sirocco import netinfo
+        with mock.patch.object(netinfo.os, "name", "posix"):
+            self.assertIsNone(netinfo._native_adapters())
+
+    def test_native_adapters_has_expected_shape_on_windows(self):
+        from sirocco import netinfo
+        if os.name != "nt":
+            self.skipTest("Windows only")
+        rows = netinfo._native_adapters()
+        if rows is None:
+            self.skipTest("iphlpapi unavailable in this environment")
+        self.assertTrue(rows)
+        for k in ("Name", "Description", "Mac", "IfIndex", "Ip", "Prefix", "Gateway", "LinkSpeed", "Up"):
+            self.assertIn(k, rows[0])

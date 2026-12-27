@@ -54,8 +54,17 @@ class SameLanGateway(Topology):
         notes.append("网卡 %s / 本机 %s / 主机 %s -> 租约 %s" % (
             net["interface"], net["pc_ip"], net.get("console_mac"), net.get("console_ip")))
         try:
-            from scapy.all import conf as scapy_conf  # noqa: F401
-            notes.append("scapy/Npcap 可用")
+            # 只做「能不能跑」的可用性检查：别 import scapy（实测 import 0.6-2s，白等）。
+            import importlib.util
+            from . import prereq
+            if importlib.util.find_spec("scapy") is None:
+                ok = False
+                notes.append("scapy 不可用（缺少依赖）")
+            elif not prereq.npcap_installed():
+                ok = False
+                notes.append("Npcap 未安装（抓包必需）")
+            else:
+                notes.append("scapy/Npcap 可用")
         except Exception as e:
             ok = False
             notes.append("scapy 不可用：%r" % (e,))

@@ -29,8 +29,6 @@ RELAY = os.path.join(ROOT, "tools", "datapath", "gateway_relay5.py")
 RACER = os.path.join(ROOT, "tools", "dhcp-race", "dhcp_racer_fast.py")
 
 
-# 启动时订阅缓存的新鲜度阈值（秒）：缓存比这新就直接用，不再联网重下
-SUB_REFRESH_TTL = 300
 # 老版本遗留清理（防火墙规则/计划任务/ARP 项）每个进程只做一次，且放后台
 _LEGACY_CLEANED = False
 
@@ -380,17 +378,11 @@ class Supervisor:
                 except Exception:
                     same_as_cache = False
             if sub and (profile in ("", "auto") or profile.startswith(("http://", "https://")) or same_as_cache):
-                # 缓存够新就不每次启动都重下订阅：订阅站慢时「启动任务」会被拖到 10 秒+。
-                # 手动刷新在「订阅」页（↻）；超过 SUB_REFRESH_TTL 秒或没有缓存才联网刷新。
-                cache_age = None
-                try:
-                    if os.path.exists(bundled):
-                        cache_age = time.time() - os.path.getmtime(bundled)
-                except Exception:
-                    cache_age = None
-                if cache_age is not None and cache_age < SUB_REFRESH_TTL:
+                # 有缓存就直接用：启动不再等订阅站联网（之前订阅慢会把「启动任务」拖到 10 秒+）。
+                # 想拿最新节点/配置点「订阅」页卡片上的 ↻ 刷新；只有完全没有缓存时才同步下载。
+                if os.path.exists(bundled):
                     cfg["mihomo"]["profile"] = bundled
-                    self._append_log("mihomo", "SUB_REFRESH skip (cache %.0fs old)" % cache_age)
+                    self._append_log("mihomo", "SUB_REFRESH skip (use cached profile)")
                 else:
                     _p("刷新订阅")
                     res = subscription_mod.refresh(cfg)

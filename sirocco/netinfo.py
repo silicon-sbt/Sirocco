@@ -5,6 +5,7 @@
 """
 import ipaddress
 import json
+import os
 import re
 import socket
 import subprocess
@@ -38,8 +39,200 @@ def _ps(script, timeout=20):
     return text
 
 
+
+BAD_ADAPTER_RE = re.compile(r"virtual|loopback|tap|tun|wintun|ndis|bluetooth|wi-?fi direct|vpn", re.I)
+
+
+def _speed_label(bps):
+    """bps -> "100 Mbps" / "1 Gbps"（与 Get-NetAdapter 的 LinkSpeed 文案对齐，纯展示用）。"""
+    try:
+        v = float(bps or 0)
+    except Exception:
+        return ""
+    if v <= 0:
+        return ""
+    if v >= 1e9:
+        return ("%g" % round(v / 1e9, 1)) + " Gbps"
+    if v >= 1e6:
+        return ("%g" % round(v / 1e6, 1)) + " Mbps"
+    if v >= 1e3:
+        return ("%g" % round(v / 1e3, 0)) + " Kbps"
+    return "%d bps" % v
+
+
+def _native_adapters():
+    """用 iphlpapi 直接读网卡 / IPv4 / 默认网关 / 速率（免 PowerShell，约 5ms）。
+
+    之前每次 adapter_info 都拉一次 PowerShell（冷 ~3s），「启动任务」的 fresh 解析
+    因此要等 3 秒起；改走原生 API 后启动/首屏都秒开。
+    返回 list[dict]（Name / Description / Mac / IfIndex / Ip / Prefix / Gateway /
+    LinkSpeed / Up）；非 Windows 或任何一步失败返回 None，调用方回退 PowerShell。
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class IP_ADDR_STRING(ctypes.Structure):
+            pass
+
+        IP_ADDR_STRING._fields_ = [
+            ("Next", ctypes.POINTER(IP_ADDR_STRING)),
+            ("IpAddress", ctypes.c_char * 16),
+            ("IpMask", ctypes.c_char * 16),
+            ("Context", wintypes.DWORD),
+        ]
+
+        class IP_ADAPTER_INFO(ctypes.Structure):
+            pass
+
+        IP_ADAPTER_INFO._fields_ = [
+            ("Next", ctypes.POINTER(IP_ADAPTER_INFO)),
+            ("ComboIndex", wintypes.DWORD),
+            ("AdapterName", ctypes.c_char * 260),
+            ("Description", ctypes.c_char * 132),
+            ("AddressLength", wintypes.UINT),
+            ("Address", ctypes.c_ubyte * 8),
+            ("Index", wintypes.DWORD),
+            ("Type", wintypes.UINT),
+            ("DhcpEnabled", wintypes.UINT),
+            ("CurrentIpAddress", ctypes.POINTER(IP_ADDR_STRING)),
+            ("IpAddressList", IP_ADDR_STRING),
+            ("GatewayList", IP_ADDR_STRING),
+            ("DhcpServerList", IP_ADDR_STRING),
+            ("HaveWins", wintypes.BOOL),
+            ("PrimaryWinsServer", IP_ADDR_STRING),
+            ("SecondaryWinsServer", IP_ADDR_STRING),
+            ("LeaseObtained", ctypes.c_longlong),
+            ("LeaseExpires", ctypes.c_longlong),
+        ]
+
+        class MIB_IFROW(ctypes.Structure):
+            _fields_ = [
+                ("wszName", wintypes.WCHAR * 256),
+                ("dwIndex", wintypes.DWORD),
+                ("dwType", wintypes.DWORD),
+                ("dwMtu", wintypes.DWORD),
+                ("dwSpeed", wintypes.DWORD),
+                ("dwPhysAddrLen", wintypes.DWORD),
+                ("bPhysAddr", ctypes.c_ubyte * 8),
+                ("dwAdminStatus", wintypes.DWORD),
+                ("dwOperStatus", wintypes.DWORD),
+                ("dwLastChange", wintypes.DWORD),
+                ("dwInOctets", wintypes.DWORD),
+                ("dwInUcastPkts", wintypes.DWORD),
+                ("dwInNUcastPkts", wintypes.DWORD),
+                ("dwInDiscards", wintypes.DWORD),
+                ("dwInErrors", wintypes.DWORD),
+                ("dwInUnknownProtos", wintypes.DWORD),
+                ("dwOutOctets", wintypes.DWORD),
+                ("dwOutUcastPkts", wintypes.DWORD),
+                ("dwOutNUcastPkts", wintypes.DWORD),
+                ("dwOutDiscards", wintypes.DWORD),
+                ("dwOutErrors", wintypes.DWORD),
+                ("dwOutQLen", wintypes.DWORD),
+                ("dwDescrLen", wintypes.DWORD),
+                ("bDescr", ctypes.c_ubyte * 256),
+            ]
+
+        iphlpapi = ctypes.WinDLL("iphlpapi")
+        GetAdaptersInfo = iphlpapi.GetAdaptersInfo
+        GetAdaptersInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.ULONG)]
+        GetAdaptersInfo.restype = wintypes.DWORD
+        GetIfEntry = iphlpapi.GetIfEntry
+        GetIfEntry.argtypes = [ctypes.c_void_p]
+        GetIfEntry.restype = wintypes.DWORD
+
+        size = wintypes.ULONG(0)
+        rc = GetAdaptersInfo(None, ctypes.byref(size))
+        if rc != 111 or size.value <= 0:      # ERROR_BUFFER_OVERFLOW
+            return None
+        buf = ctypes.create_string_buffer(size.value)
+        if GetAdaptersInfo(buf, ctypes.byref(size)) != 0:
+            return None
+
+        import winreg
+        base = r"SYSTEM\CurrentControlSet\Control\Network\{4D36E972-E325-11CE-BFC1-08002BE10318}"
+
+        def _txt(raw):
+            return bytes(raw).split(b"\0")[0].decode("mbcs", "replace")
+
+        out = []
+        cur = ctypes.cast(buf, ctypes.POINTER(IP_ADAPTER_INFO))
+        while cur:
+            a = cur.contents
+            desc = _txt(a.Description)
+            mac = "-".join("%02X" % b for b in a.Address[:a.AddressLength])
+            # 多 IPv4 时取第一个非 169.254（与 PowerShell 版一致）
+            ip, mask = "", ""
+            node = ctypes.pointer(a.IpAddressList)
+            while node:
+                cand = node.contents.IpAddress.decode("ascii", "replace").strip()
+                cmask = node.contents.IpMask.decode("ascii", "replace").strip()
+                if cand and not cand.startswith("169.254."):
+                    ip, mask = cand, cmask
+                    break
+                node = node.contents.Next
+            gw = ""
+            gnode = ctypes.pointer(a.GatewayList)
+            while gnode:
+                cand = gnode.contents.IpAddress.decode("ascii", "replace").strip()
+                if cand and cand != "0.0.0.0":
+                    gw = cand
+                    break
+                gnode = gnode.contents.Next
+            prefix = 0
+            if mask:
+                try:
+                    prefix = sum(bin(int(x)).count("1") for x in mask.split(".") if x != "")
+                except Exception:
+                    prefix = 0
+            # 友好名（以太网 / WLAN）在注册表里；取不到就用描述
+            name = ""
+            an = _txt(a.AdapterName)
+            try:
+                k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, base + "\\" + an + "\\Connection")
+                try:
+                    name = str(winreg.QueryValueEx(k, "Name")[0])
+                finally:
+                    winreg.CloseKey(k)
+            except Exception:
+                name = desc
+            row = MIB_IFROW()
+            row.dwIndex = a.Index
+            up = True
+            speed = 0
+            try:
+                if GetIfEntry(ctypes.byref(row)) == 0:
+                    up = row.dwOperStatus in (4, 5)   # MIB_IF_OPER_STATUS: connected / operational
+                    speed = row.dwSpeed
+            except Exception:
+                pass
+            out.append({"Name": name, "Description": desc, "Mac": mac, "IfIndex": a.Index,
+                        "Ip": ip, "Prefix": prefix, "Gateway": gw,
+                        "LinkSpeed": _speed_label(speed), "Up": bool(up)})
+            cur = a.Next
+        return out
+    except Exception:
+        return None
+
+
 def list_adapters():
-    """物理网卡（排除虚拟/回环/隧道/Remote NDIS）。"""
+    """物理网卡（排除虚拟/回环/隧道/Remote NDIS）。优先原生 API（~5ms），失败回退 PowerShell。"""
+    native = _native_adapters()
+    if native is not None:
+        good = []
+        for a in native:
+            if not a["Up"]:
+                continue
+            if BAD_ADAPTER_RE.search(a["Description"]) or BAD_ADAPTER_RE.search(a["Name"]):
+                continue
+            if "Remote NDIS" in a["Description"]:
+                continue
+            good.append({"Name": a["Name"], "InterfaceDescription": a["Description"],
+                         "MacAddress": a["Mac"], "ifIndex": a["IfIndex"], "LinkSpeed": a["LinkSpeed"]})
+        return good
     script = (
         "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | "
         "Select-Object Name,InterfaceDescription,MacAddress,ifIndex,LinkSpeed | ConvertTo-Json -Compress"
@@ -53,11 +246,10 @@ def list_adapters():
         return []
     if isinstance(data, dict):
         data = [data]
-    bad = re.compile(r"virtual|loopback|tap|tun|wintun|ndis|bluetooth|wi-?fi direct|vpn", re.I)
     good = []
     for a in data:
         desc = a.get("InterfaceDescription") or ""
-        if bad.search(desc) or bad.search(a.get("Name") or ""):
+        if BAD_ADAPTER_RE.search(desc) or BAD_ADAPTER_RE.search(a.get("Name") or ""):
             continue
         if "Remote NDIS" in desc:
             continue
@@ -67,6 +259,12 @@ def list_adapters():
 
 def adapter_ipv4(name):
     """Return dict(ip, prefix, gateway) for one adapter (IPv4)."""
+    native = _native_adapters()
+    if native is not None:
+        for a in native:
+            if a["Name"] == name and a["Ip"]:
+                return {"ip": a["Ip"], "prefix": a["Prefix"], "gateway": a["Gateway"] or None}
+        return None
     script = (
         "$a = Get-NetIPAddress -InterfaceAlias '%s' -AddressFamily IPv4 -ErrorAction SilentlyContinue "
         "| Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1; "
@@ -84,34 +282,42 @@ def adapter_ipv4(name):
 
 
 def adapter_info(preferred=None):
-    """一次 PowerShell 调用拿到所有物理网卡 + IPv4 + 默认网关（冷启动从 6 秒降到 ~1 秒）。"""
-    script = (
-        "$out = @(); "
-        "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { "
-        "$a = $_; "
-        "$ip = Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue "
-        "| Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1; "
-        "$r = Get-NetRoute -InterfaceIndex $a.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue "
-        "| Select-Object -First 1; "
-        "$out += [pscustomobject]@{ Name=$a.Name; Description=$a.InterfaceDescription; "
-        "Mac=$a.MacAddress; IfIndex=$a.ifIndex; Ip=$ip.IPAddress; Prefix=$ip.PrefixLength; Gateway=$r.NextHop; LinkSpeed=$a.LinkSpeed } }; "
-        "$out | ConvertTo-Json -Compress"
-    )
-    raw = _ps(script).strip()
-    if not raw:
-        return []
-    try:
-        data = json.loads(raw)
-    except Exception:
-        return []
-    if isinstance(data, dict):
-        data = [data]
-    bad = re.compile(r"virtual|loopback|tap|tun|wintun|ndis|bluetooth|wi-?fi direct|vpn", re.I)
+    """所有物理网卡 + IPv4 + 默认网关。优先原生 iphlpapi（~5ms），失败回退 PowerShell（~3s）。"""
+    native = _native_adapters()
+    if native is not None:
+        data = [{"Name": a["Name"], "Description": a["Description"], "InterfaceDescription": a["Description"],
+                 "Mac": a["Mac"], "MacAddress": a["Mac"], "IfIndex": a["IfIndex"], "Ip": a["Ip"],
+                 "Prefix": a["Prefix"], "Gateway": a["Gateway"], "LinkSpeed": a["LinkSpeed"],
+                 "_Up": a["Up"]} for a in native]
+    else:
+        script = (
+            "$out = @(); "
+            "Get-NetAdapter | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { "
+            "$a = $_; "
+            "$ip = Get-NetIPAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue "
+            "| Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1; "
+            "$r = Get-NetRoute -InterfaceIndex $a.ifIndex -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue "
+            "| Select-Object -First 1; "
+            "$out += [pscustomobject]@{ Name=$a.Name; Description=$a.InterfaceDescription; "
+            "Mac=$a.MacAddress; IfIndex=$a.ifIndex; Ip=$ip.IPAddress; Prefix=$ip.PrefixLength; Gateway=$r.NextHop; LinkSpeed=$a.LinkSpeed } }; "
+            "$out | ConvertTo-Json -Compress"
+        )
+        raw = _ps(script).strip()
+        if not raw:
+            return []
+        try:
+            data = json.loads(raw)
+        except Exception:
+            return []
+        if isinstance(data, dict):
+            data = [data]
     good = []
     for a in data:
+        if a.get("_Up") is False:
+            continue
         desc = a.get("Description") or a.get("InterfaceDescription") or ""
         name = a.get("Name") or ""
-        if bad.search(desc) or bad.search(name):
+        if BAD_ADAPTER_RE.search(desc) or BAD_ADAPTER_RE.search(name):
             continue
         if "Remote NDIS" in desc:
             continue

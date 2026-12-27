@@ -160,6 +160,23 @@
       try { anim.id = "pageEnter"; } catch (e) {}
     } catch (e) {}
   }
+  var navGliderReady = false;
+  function moveNavGlider(instant) {
+    // 侧栏高亮块：滑动到当前导航项（第一次/窗口变化时直接定位，不播动画）
+    var nav = $("nav"), g = $("nav-glider");
+    if (!nav || !g) return;
+    var item = nav.querySelector(".nav-item.active");
+    if (!item) { g.style.opacity = "0"; return; }
+    if (instant || !navGliderReady) g.style.transition = "none";
+    g.style.height = item.offsetHeight + "px";
+    g.style.transform = "translateY(" + item.offsetTop + "px)";
+    g.style.opacity = "1";
+    if (instant || !navGliderReady) {
+      navGliderReady = true;
+      void g.offsetHeight;   // 强制 reflow，下一次切换才会走 transition
+      g.style.transition = "";
+    }
+  }
   function route() {
     var page = (location.hash || "#dashboard").slice(1);
     if (!TITLES[page]) page = "dashboard";
@@ -174,6 +191,7 @@
     for (var j = 0; j < pages.length; j++) {
       pages[j].classList.toggle("active", pages[j].id === "page-" + page);
     }
+    moveNavGlider(!prevPage);
     if (prevPage && prevPage !== page) animatePageEnter();
     $("page-title").textContent = TITLES[page];
     if (page === "logs") { logForceBottom = true; loadLogs(); }
@@ -184,6 +202,7 @@
     drawChart();
   }
   window.addEventListener("hashchange", route);
+  window.addEventListener("resize", function () { moveNavGlider(true); });
 
   /* ---------------- status ---------------- */
   function renderStatus(st) {
@@ -192,8 +211,8 @@
     var action = st.action || "";
     var busy = !!action;
     var actionMsg = st.action_message || "";
-    var actionLabel = (({ starting: "启动中", stopping: "停止中", restarting: "重启中" })[action] || "处理中") +
-      (actionMsg ? " · " + actionMsg : "") + "…";
+    var actionBase = (({ starting: "启动中", stopping: "停止中", restarting: "重启中" })[action] || "处理中");
+    var actionLabel = actionBase + (actionMsg ? " · " + actionMsg : "") + "…";
     var pill = $("status-pill");
     pill.classList.toggle("on", running && !busy);
     $("status-text").textContent = busy ? actionLabel : (running ? "加速中" : "已停止");
@@ -201,11 +220,19 @@
     $("btn-start").textContent = (action === "starting" || action === "restarting") ? "启动中…" : "启动任务";
     $("btn-stop").textContent = action === "stopping" ? "停止中…" : "停止运行";
 
-    $("hero-state").textContent = busy ? actionLabel : (running ? "运行中" : "已停止");
+    var prog = $("action-progress");
+    if (prog) {
+      prog.hidden = !busy;
+      prog.classList.toggle("stop", action === "stopping");
+      if (busy) $("action-progress-text").textContent = actionLabel;
+    }
+
+    $("hero-state").textContent = busy ? (actionBase + "…") : (running ? "运行中" : "已停止");
     var comps = (st.components || []).map(function (c) {
       return c.component + (c.alive ? " ✓" : " ✕");
     }).join("  ");
-    $("hero-sub").textContent = comps || "mihomo · 中继 · DHCP";
+    // 进行中：副标题显示当前步骤（刷新订阅 / 启动内核 / 启动中继 / 启动 DHCP 抢答 / 停止组件）
+    $("hero-sub").textContent = (busy && actionMsg ? ("正在" + actionMsg + "…  ") : "") + (comps || "mihomo · 中继 · DHCP");
 
     var con = st.console || {};
     var cfg = st.config || {};
@@ -258,6 +285,12 @@
   }
   var statusBusy = false;
   var statusFail = 0;
+  var fastPoll = null;
+  function scheduleFastPoll() {
+    // 动作进行中：每 240ms 快速拉一次状态，让「启动中 · 启动内核…」这类步骤和进度条看得见
+    if (fastPoll) return;
+    fastPoll = setTimeout(function () { fastPoll = null; pollStatus(); }, 240);
+  }
   function pollStatus() {
     if (statusBusy) return;   // 上一次请求还没回来就不再发：慢的时候别让请求叠罗汉
     statusBusy = true;
@@ -278,6 +311,12 @@
         toast("失败：" + err, 6500);
       }
       if (!err) state.lastActionError = "";
+      if (now) {
+        scheduleFastPoll();
+      } else if (fastPoll) {
+        clearTimeout(fastPoll);
+        fastPoll = null;
+      }
     }).catch(function () {
       statusBusy = false;
       statusFail++;

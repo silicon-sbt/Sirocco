@@ -261,5 +261,20 @@ class UiContractTest(unittest.TestCase):
         self.assertIn('id="btn-quit"', self.html)
 
 
+    def test_nav_glider_and_action_progress(self):
+        # 侧栏滑动高亮块 + 启动/停止进度条 + 动作中快速轮询
+        for i in ("nav-glider", "action-progress", "action-progress-text"):
+            self.assertIn(i, self.ids, "缺少元素 #%s" % i)
+        for s in ("moveNavGlider", "navGliderReady", "scheduleFastPoll", "actionBase", "action-progress-text",
+                  "正在", "navigator"):
+            self.assertIn(s, self.js, "app.js 缺少 %s" % s)
+        css = _read("app.css")
+        for s in (".nav-glider", ".nav-glider::before", ".action-progress .bar", "progressSlide", "prefers-reduced-motion"):
+            self.assertIn(s, css, "app.css 缺少 %s" % s)
+        # 进度条文案来自 status.action_message（后端 /api/status）
+        with open(os.path.join(ROOT, "sirocco", "serve.py"), encoding="utf-8") as f:
+            self.assertIn("action_message", f.read())
+
+
 if __name__ == "__main__":
     unittest.main()
