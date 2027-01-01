@@ -361,6 +361,23 @@ class Supervisor:
         if not _host_list(net):
             raise RuntimeError("还没有添加主机：先在「连接方式」里点「发现主机」，在弹窗里把主机「添加」进来")
 
+        # 步骤表先算出来并发给 UI（步骤进度条），这样点下「启动任务」立刻看到整条步骤，
+        # 不用等 stop/清残留/快照 这几百毫秒；顺序：刷新订阅（仅无缓存时）/ 启动内核 / 启动中继 / 启动 DHCP 抢答
+        profile = str((cfg.get("mihomo") or {}).get("profile") or "")
+        sub = (cfg.get("mihomo") or {}).get("subscription") or ""
+        bundled = config_mod.BUNDLED_PROFILE
+        same_as_cache = False
+        if profile and not profile.startswith(("http://", "https://")):
+            try:
+                same_as_cache = os.path.normcase(os.path.abspath(profile)) == os.path.normcase(os.path.abspath(bundled))
+            except Exception:
+                same_as_cache = False
+        want_refresh = bool(sub and (profile in ("", "auto") or profile.startswith(("http://", "https://")) or same_as_cache))
+        need_refresh = want_refresh and not os.path.exists(bundled)
+        need_dhcp = (net.get("mode") or "dhcp") == "dhcp"
+        plan = (["刷新订阅"] if need_refresh else []) + ["启动内核", "启动中继"] + (["启动 DHCP 抢答"] if need_dhcp else [])
+        _p({"steps": plan, "step": None})
+
         self.stop(quiet=True)
         self.cleanup_legacy()
         snap = self.snapshot()
@@ -368,23 +385,14 @@ class Supervisor:
         pids = {}
         try:
             # 0) 订阅刷新：URL/本地文件 → data/profile.yaml
-            profile = str((cfg.get("mihomo") or {}).get("profile") or "")
-            sub = (cfg.get("mihomo") or {}).get("subscription") or ""
-            bundled = config_mod.BUNDLED_PROFILE
-            same_as_cache = False
-            if profile and not profile.startswith(("http://", "https://")):
-                try:
-                    same_as_cache = os.path.normcase(os.path.abspath(profile)) == os.path.normcase(os.path.abspath(bundled))
-                except Exception:
-                    same_as_cache = False
-            if sub and (profile in ("", "auto") or profile.startswith(("http://", "https://")) or same_as_cache):
+            if want_refresh:
                 # 有缓存就直接用：启动不再等订阅站联网（之前订阅慢会把「启动任务」拖到 10 秒+）。
                 # 想拿最新节点/配置点「订阅」页卡片上的 ↻ 刷新；只有完全没有缓存时才同步下载。
-                if os.path.exists(bundled):
+                if not need_refresh:
                     cfg["mihomo"]["profile"] = bundled
                     self._append_log("mihomo", "SUB_REFRESH skip (use cached profile)")
                 else:
-                    _p("刷新订阅")
+                    _p({"steps": plan, "step": "刷新订阅"})
                     res = subscription_mod.refresh(cfg)
                     if res and res.get("ok"):
                         cfg["mihomo"]["profile"] = bundled
@@ -397,7 +405,7 @@ class Supervisor:
                         raise RuntimeError("订阅刷新失败且没有本地缓存")
 
             # 1) mihomo 边车
-            _p("启动内核")
+            _p({"steps": plan, "step": "启动内核"})
             conf_path, _ = mihomo_mod.prepare(cfg)
             binary = cfg.get("_mihomo_binary")
             if not binary:
@@ -419,7 +427,7 @@ class Supervisor:
                     self._append_log("mihomo", "PIN_NODE_FAIL %r" % (e,))
 
             # 2) 数据面中继
-            _p("启动中继")
+            _p({"steps": plan, "step": "启动中继"})
             p, log = self._spawn("relay", relay_command(cfg))
             pids["relay"] = p.pid
             self._save_pids(pids)
@@ -427,8 +435,8 @@ class Supervisor:
                 raise RuntimeError("中继没起来，看 %s" % log)
 
             # 3) DHCP 抢答（仅 dhcp 模式；manual 模式下主机手填 IP/网关/DNS，不需要也不可能抢答）
-            if (net.get("mode") or "dhcp") == "dhcp":
-                _p("启动 DHCP 抢答")
+            if need_dhcp:
+                _p({"steps": plan, "step": "启动 DHCP 抢答"})
                 p, log = self._spawn("dhcp", racer_command(cfg))
                 pids["dhcp"] = p.pid
                 self._save_pids(pids)
@@ -439,7 +447,7 @@ class Supervisor:
                     net["console_ip"], net["gateway"], net["dns"]))
 
             self._save_pids(pids)
-            _p("")
+            _p({"steps": plan, "step": ""})
             try:
                 with open(os.path.join(self.run_dir, "started_at"), "w", encoding="utf-8") as f:
                     f.write(str(time.time()))

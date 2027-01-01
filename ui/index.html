@@ -57,7 +57,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
         <span id="theme-label">切换外观</span>
       </button>
-      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.3 · GPL-3.0</button>
+      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.4 · GPL-3.0</button>
     </div>
   </aside>
 
@@ -73,11 +73,6 @@
     </header>
 
     <div class="notice conflict" id="net-conflict" hidden></div>
-
-    <div class="action-progress" id="action-progress" hidden>
-      <span class="txt" id="action-progress-text">—</span>
-      <div class="bar"><i></i></div>
-    </div>
 
     <section class="page active" id="page-dashboard">
       <div class="actionbar top-actions">
@@ -192,6 +187,10 @@
           <div class="card-value mono" id="card-speed">↓ 0 B/s</div>
           <div class="card-sub mono" id="card-speed-up">↑ 0 B/s</div>
         </div>
+      </div>
+
+      <div class="action-stepper" id="action-stepper" hidden>
+        <div class="stepper-steps" id="stepper-steps"></div>
       </div>
 
       <div class="panel node-panel" id="node-panel">
@@ -578,16 +577,20 @@
 </div>
 
 <div class="modal-mask" id="confirm-modal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-    <div class="modal-head">
-      <div class="modal-title" id="confirm-title">确认</div>
+  <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="confirm-head">
+      <span class="confirm-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>
+      </span>
+      <div class="confirm-copy">
+        <div class="confirm-title" id="confirm-title">确认</div>
+        <p class="confirm-text" id="confirm-text">—</p>
+      </div>
       <button class="icon-btn" id="confirm-close" title="关闭">×</button>
     </div>
-    <p class="hint" id="confirm-text" style="margin:0 0 6px">—</p>
-    <div class="modal-foot">
-      <div class="spacer"></div>
+    <div class="confirm-actions">
       <button class="btn btn-outline btn-sm" id="confirm-cancel">取消</button>
-      <button class="btn btn-primary btn-sm" id="confirm-ok">确定</button>
+      <button class="btn btn-danger btn-sm" id="confirm-ok">确定</button>
     </div>
   </div>
 </div>

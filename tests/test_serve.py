@@ -724,6 +724,32 @@ class ActionApiTest(AppTestBase):
         self.assertEqual(st["action"], "")
         self.assertEqual(st["action_error"], "订阅刷新失败")
 
+    def test_action_steps_exposed_in_status(self):
+        with self._stack():
+            self.app._set_action_msg({"steps": ["启动内核", "启动中继"], "step": None})
+            st0 = self.app.status()
+            self.assertEqual(st0["action_steps"], ["启动内核", "启动中继"])
+            self.assertEqual(st0["action_step"], -1)
+            self.app._set_action_msg({"steps": ["启动内核", "启动中继"], "step": "启动中继"})
+            st1 = self.app.status()
+        self.assertEqual(st1["action_message"], "启动中继")
+        self.assertEqual(st1["action_step"], 1)
+
+    def test_stop_reports_single_step(self):
+        class SlowStop:
+            def stop(self):
+                time.sleep(0.8)
+                return {}
+
+        with self._stack(), mock.patch.object(self.app, "supervisor", return_value=SlowStop()):
+            r = self.app.action("stop")
+            self.assertEqual(r["action"], "stopping")
+            st = self.app.status()
+            self.assertEqual(st["action_steps"], ["停止组件"])
+            self.assertEqual(st["action_step"], 0)
+            self.assertEqual(st["action_message"], "停止组件")
+            self.assertTrue(self._wait_action())
+
     def test_unknown_action(self):
         with self._stack():
             self.assertEqual(self.app.action("nope"), {"error": "unknown action"})

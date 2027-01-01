@@ -155,6 +155,8 @@ class App:
         self._action_finished = 0.0
         self._action_error = ""
         self._action_msg = ""
+        self._action_steps = []      # 步骤进度条：当前动作的步骤表（启动：刷新订阅/启动内核/…）
+        self._action_step = -1       # 当前走到第几步（-1 = 还没有）
         self._host_probe_lock = threading.Lock()
         self._host_status_lock = threading.Lock()
         self._host_status = None
@@ -185,6 +187,8 @@ class App:
             self._action_started = time.time()
             self._action_error = ""
             self._action_msg = ""
+            self._action_steps = []
+            self._action_step = -1
         threading.Thread(target=self._run_action, args=(action,), daemon=True).start()
         return {"ok": True, "starting": True, "action": self._action}
 
@@ -196,9 +200,13 @@ class App:
             if action == "start":
                 sup.start(progress=self._set_action_msg)
             elif action == "stop":
+                self._action_steps = ["停止组件"]
+                self._action_step = 0
                 self._action_msg = "停止组件"
                 sup.stop()
             elif action == "restart":
+                self._action_steps = ["停止组件"]
+                self._action_step = 0
                 self._action_msg = "停止组件"
                 sup.stop()
                 time.sleep(1.5)
@@ -210,6 +218,8 @@ class App:
                 self._action = ""
                 self._action_error = err
                 self._action_msg = ""
+                self._action_steps = []
+                self._action_step = -1
                 self._action_finished = time.time()
             try:
                 self.append_log("action", "ACTION_%s %s in %.1fs" % (
@@ -218,6 +228,18 @@ class App:
                 pass
 
     def _set_action_msg(self, msg):
+        """动作进度回调：sup.start 发 dict（steps 计划 + 当前 step）；也兼容纯字符串（旧调用/测试）。"""
+        if isinstance(msg, dict):
+            if msg.get("steps") is not None:
+                self._action_steps = [str(x) for x in (msg.get("steps") or [])]
+            step = msg.get("step")
+            if step:
+                self._action_msg = str(step)
+                try:
+                    self._action_step = self._action_steps.index(self._action_msg)
+                except ValueError:
+                    self._action_step = len(self._action_steps) - 1 if self._action_steps else -1
+            return
         self._action_msg = msg or ""
 
     def append_log(self, name, text):
@@ -411,6 +433,7 @@ class App:
         return {**st, "running": running, "uptime": max(0, uptime), "warnings": warns,
                 "action": self._action, "action_error": self._action_error,
                 "action_message": self._action_msg,
+                "action_steps": list(self._action_steps), "action_step": self._action_step,
                 "action_started": self._action_started, "action_finished": self._action_finished,
                 "mode": net.get("mode") or "dhcp",
                 "config": {"interface": net["interface"],

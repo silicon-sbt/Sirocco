@@ -41,6 +41,8 @@
     logName: "relay",
     page: "dashboard",
     history: [],
+    stepSig: "",
+    lastStepper: null,
   };
 
   function $(id) { return document.getElementById(id); }
@@ -204,6 +206,56 @@
   window.addEventListener("hashchange", route);
   window.addEventListener("resize", function () { moveNavGlider(true); });
 
+  /* ---------------- action stepper (启动/停止 到哪一步) ---------------- */
+  var stepperHold = false, stepperHoldTimer = null;
+  function renderStepper(st, override) {
+    var el = $("action-stepper");
+    if (!el) return;
+    var steps = [], cur = -1, stop = false;
+    if (override) {
+      steps = (override.steps || []).slice();
+      cur = steps.length;
+      stop = !!override.stop;
+    } else if (st && st.action) {
+      stepperHold = false;
+      if (stepperHoldTimer) { clearTimeout(stepperHoldTimer); stepperHoldTimer = null; }
+      steps = (st.action_steps && st.action_steps.length) ? st.action_steps.slice() : [];
+      if (!steps.length) { el.hidden = true; state.stepSig = ""; return; }   // 步骤表还没到：先不显示，别闪一下单段「启动中」
+      cur = (typeof st.action_step === "number" && st.action_step >= 0) ? st.action_step : 0;
+      if (cur > steps.length - 1) cur = steps.length - 1;
+      stop = st.action === "stopping";
+      state.lastStepper = { steps: steps, stop: stop };
+    } else {
+      if (stepperHold) return;           // 刚完成：保留一下「全部 ✓」再收起
+      el.hidden = true;
+      state.stepSig = "";
+      return;
+    }
+    el.hidden = false;
+    el.classList.toggle("stop", stop);
+    var sig = steps.join("|") + "#" + cur + (stop ? "S" : "") + (override ? "F" : "");
+    if (sig === state.stepSig) return;
+    state.stepSig = sig;
+    var html = "";
+    for (var i = 0; i < steps.length; i++) {
+      var cls = override ? "done" : (i < cur ? "done" : (i === cur ? "cur" : "todo"));
+      html += "<div class='stp " + cls + "'><span class='stp-bar'></span><span class='stp-name'>" + esc(steps[i]) + "</span></div>";
+    }
+    $("stepper-steps").innerHTML = html;
+  }
+  function flashStepperDone() {
+    var last = state.lastStepper;
+    if (!last || !last.steps || !last.steps.length) return;
+    stepperHold = true;
+    if (stepperHoldTimer) clearTimeout(stepperHoldTimer);
+    renderStepper(null, { steps: last.steps, stop: last.stop });
+    stepperHoldTimer = setTimeout(function () {
+      stepperHold = false;
+      stepperHoldTimer = null;
+      renderStepper(state.status);
+    }, 700);
+  }
+
   /* ---------------- status ---------------- */
   function renderStatus(st) {
     state.status = st;
@@ -220,12 +272,7 @@
     $("btn-start").textContent = (action === "starting" || action === "restarting") ? "启动中…" : "启动任务";
     $("btn-stop").textContent = action === "stopping" ? "停止中…" : "停止运行";
 
-    var prog = $("action-progress");
-    if (prog) {
-      prog.hidden = !busy;
-      prog.classList.toggle("stop", action === "stopping");
-      if (busy) $("action-progress-text").textContent = actionLabel;
-    }
+    renderStepper(st);
 
     $("hero-state").textContent = busy ? (actionBase + "…") : (running ? "运行中" : "已停止");
     var comps = (st.components || []).map(function (c) {
@@ -303,9 +350,13 @@
       state.action = now;
       renderStatus(st);
       if (prev && !now) {
-        if (err) toast("失败：" + err, 6500);
-        else if (prev === "starting" || prev === "restarting") toast("启动完成");
-        else if (prev === "stopping") toast("已停止");
+        if (err) {
+          toast("失败：" + err, 6500);
+        } else {
+          if (prev === "starting" || prev === "restarting") toast("启动完成");
+          else if (prev === "stopping") toast("已停止");
+          flashStepperDone();     // 进度条全部打勾 0.7s 再收起
+        }
       } else if (!now && err && err !== state.lastActionError) {
         state.lastActionError = err;
         toast("失败：" + err, 6500);
@@ -2457,12 +2508,15 @@
 
   /* ---------------- confirm modal ---------------- */
   var confirmPending = null;
-  function confirmAction(title, text, okLabel) {
+  function confirmAction(title, text, okLabel, opts) {
+    opts = opts || {};
     return new Promise(function (resolve) {
       confirmPending = resolve;
       $("confirm-title").textContent = title || "确认";
       $("confirm-text").textContent = text || "";
-      $("confirm-ok").textContent = okLabel || "确定";
+      var ok = $("confirm-ok");
+      ok.textContent = okLabel || "确定";
+      ok.className = "btn btn-sm " + (opts.danger ? "btn-danger" : "btn-primary");
       $("confirm-modal").hidden = false;
       try { $("confirm-cancel").focus(); } catch (e) {}
     });
@@ -2547,7 +2601,7 @@
   $("btn-start").addEventListener("click", function () { act("start", "启动中"); });
   $("btn-stop").addEventListener("click", function () { act("stop", "停止中"); });
   $("btn-quit").addEventListener("click", function () {
-    confirmAction("退出程序", "会先停止加速，正在使用的主机将断网。确定退出 Sirocco？", "退出").then(function (ok) {
+    confirmAction("退出 Sirocco？", "会先停止加速，正在使用的主机将断网。下次从桌面或开始菜单打开即可。", "退出程序", { danger: true }).then(function (ok) {
       if (!ok) return;
       act("stop", "正在退出");
       setTimeout(function () {

@@ -750,24 +750,57 @@ button.ver:hover { color: var(--text); }
 .nav-item.active:hover { background: transparent; }
 .nav-item.active::before { display: none; }
 
-/* ---- action progress bar (启动/停止 进度) ---- */
-.action-progress { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; }
-.action-progress[hidden] { display: none !important; }
-.action-progress .txt { font-size: 11.5px; color: var(--muted); white-space: nowrap; min-width: 126px; }
-.action-progress .bar {
-  position: relative; flex: 1; height: 5px; border-radius: 4px;
-  background: rgba(59, 130, 246, .14); border: 1px solid rgba(59, 130, 246, .22); overflow: hidden;
+/* ---- action stepper: 启动/停止「到哪一步」的步骤进度（卡片下方 / 出口节点上方） ---- */
+.action-stepper { margin: -2px 0 14px; animation: stepperIn .2s ease; }
+.action-stepper[hidden] { display: none !important; }
+.stepper-steps { display: flex; gap: 10px; }
+.stp { flex: 1 1 0; min-width: 0; }
+.stp-bar {
+  display: block; height: 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  transition: background .28s ease;
 }
-.action-progress .bar i {
-  position: absolute; top: -1px; bottom: -1px; left: -40%; width: 34%;
-  border-radius: 4px; background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  animation: progressSlide 1.05s ease-in-out infinite;
+.stp.done .stp-bar { background: var(--accent); }
+.stp.cur .stp-bar { background: var(--accent); animation: stepPulse 1.15s ease-in-out infinite; }
+.stp-name {
+  display: block; margin-top: 7px; font-size: 11.5px; line-height: 1.4; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .2s ease;
 }
-.action-progress.stop .bar { background: rgba(245, 183, 74, .12); border-color: rgba(245, 183, 74, .22); }
-.action-progress.stop .bar i { background: linear-gradient(90deg, transparent, var(--up), transparent); }
-@keyframes progressSlide { from { left: -40%; } to { left: 105%; } }
+.stp.done .stp-name::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+.stp.cur .stp-name { color: var(--text); font-weight: 600; }
+.stp.cur .stp-name::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); margin-right: 6px; vertical-align: 1px;
+  animation: stepPulse 1.15s ease-in-out infinite;
+}
+.action-stepper.stop .stp.done .stp-bar, .action-stepper.stop .stp.cur .stp-bar { background: var(--up); }
+.action-stepper.stop .stp.done .stp-name::before { color: var(--up); }
+.action-stepper.stop .stp.cur .stp-name::before { background: var(--up); }
+@keyframes stepPulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@keyframes stepperIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .nav-glider, .nav-item, .nav-item:hover, .nav-item:active { transition: none; transform: none; }
-  .action-progress .bar i { animation: none; left: 30%; }
+  .stp-bar, .stp.cur .stp-name::before { animation: none; }
+  .action-stepper { animation: none; }
 }
 .status-pill { white-space: nowrap; }
+
+/* ---- confirm dialog（退出程序等）---- */
+.confirm-modal { width: min(404px, 94vw); padding: 18px 18px 16px; }
+.confirm-head { display: flex; align-items: flex-start; gap: 12px; }
+.confirm-ico {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 24%, transparent);
+}
+.confirm-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.confirm-copy { flex: 1; min-width: 0; padding-top: 1px; }
+.confirm-title { font-size: 15px; font-weight: 650; letter-spacing: .2px; margin-bottom: 5px; }
+.confirm-text { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--muted); }
+.confirm-head .icon-btn { margin: -4px -6px 0 0; flex: 0 0 auto; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.confirm-actions .btn { padding: 8px 16px; font-size: 12.5px; }
+/* 浅色主题下「运行状态」渐变卡去掉阴影：hyperellipse 兜底在「有阴影」时走 SVG 图层模式，
+   只画纯色底、不渲染渐变，会让渐变卡片变方角；去掉阴影后走 clip-path 模式，渐变 + 圆角都正常。 */
+html[data-theme="light"] .card-hero { box-shadow: none; }
