@@ -290,11 +290,12 @@ class UiContractTest(unittest.TestCase):
         self.assertIn("action_step", src)
 
     def test_confirm_dialog_and_hero_corners(self):
-        # 退出确认弹窗重做：图标 + 标题 + 正文 + 危险按钮；浅色主题渐变卡不再变方角
-        for i in ("confirm-ico", "confirm-actions"):
-            self.assertIn('class="%s"' % i, self.html, "缺少 .%s" % i)
+        # 退出确认弹窗：无红色电源图标、无分隔线；浅色主题渐变卡不再变方角
+        self.assertNotIn("confirm-ico", self.html)
+        self.assertNotIn("confirm-ico", _read("app.css"))
+        self.assertIn('class="confirm-actions"', self.html)
         css = _read("app.css")
-        for s in (".confirm-modal", ".confirm-ico", ".confirm-actions", ".btn-danger",
+        for s in (".confirm-modal", ".confirm-actions", ".btn-danger",
                   'html[data-theme="light"] .card-hero { box-shadow: none; }'):
             self.assertIn(s, css, "app.css 缺少 %s" % s)
         self.assertIn("退出 Sirocco", self.js)
@@ -304,6 +305,11 @@ class UiContractTest(unittest.TestCase):
                   ".form-row input, .form-row textarea", ".modal-err", ".qr-modal", ".scan-modal", ".file-modal",
                   ".del-text"):
             self.assertIn(s, css, "app.css 缺少弹窗样式 %s" % s)
+        # 圆角兜底：阴影放 .modal-shell、.modal 自身不允许 box-shadow；所有弹窗都套了 shell
+        self.assertIn(".modal-shell", css)
+        self.assertIn("box-shadow: none;   /* 必须留空", css)
+        self.assertEqual(self.html.count('class="modal-mask"'), self.html.count('class="modal-shell"'),
+                         "每个弹窗都要有 .modal-shell（阴影层）")
 
 
 if __name__ == "__main__":

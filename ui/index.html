@@ -57,7 +57,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
         <span id="theme-label">切换外观</span>
       </button>
-      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.5 · GPL-3.0</button>
+      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.6 · GPL-3.0</button>
     </div>
   </aside>
 
@@ -456,145 +456,156 @@
 <div class="ctx-menu" id="sub-ctx" hidden></div>
 
 <div class="modal-mask" id="qr-modal" hidden>
-  <div class="modal qr-modal">
-    <div class="modal-head">
-      <div class="modal-title">分享二维码</div>
-      <button class="icon-btn" id="qr-modal-close" title="关闭">×</button>
+    <div class="modal-shell">
+    <div class="modal qr-modal">
+      <div class="modal-head">
+        <div class="modal-title">分享二维码</div>
+        <button class="icon-btn" id="qr-modal-close" title="关闭">×</button>
+      </div>
+      <div class="qr-name" id="qr-name">—</div>
+      <div class="qr-box" id="qr-box"></div>
+      <div class="qr-link-row"><span class="mono" id="qr-host">—</span><button class="link-btn" id="btn-qr-copy">复制订阅链接</button></div>
+      <p class="hint" style="text-align:center">手机扫码即可导入这份订阅。链接里含订阅 token，别外传。</p>
     </div>
-    <div class="qr-name" id="qr-name">—</div>
-    <div class="qr-box" id="qr-box"></div>
-    <div class="qr-link-row"><span class="mono" id="qr-host">—</span><button class="link-btn" id="btn-qr-copy">复制订阅链接</button></div>
-    <p class="hint" style="text-align:center">手机扫码即可导入这份订阅。链接里含订阅 token，别外传。</p>
+    </div>
   </div>
-</div>
 
 <div class="modal-mask" id="info-modal" hidden>
-  <div class="modal">
-    <div class="modal-head">
-      <div class="modal-title">编辑信息</div>
-      <button class="icon-btn" id="info-modal-close" title="关闭">×</button>
+    <div class="modal-shell">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">编辑信息</div>
+        <button class="icon-btn" id="info-modal-close" title="关闭">×</button>
+      </div>
+      <div class="form-row">
+        <label for="info-name">名称</label>
+        <input id="info-name" type="text" maxlength="60" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <label for="info-home">首页地址（右键「首页」打开的网址，可留空）</label>
+        <input id="info-home" type="text" placeholder="https://…" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="modal-err" id="info-err" hidden></div>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button class="btn btn-outline btn-sm" id="btn-info-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" id="btn-info-save">保存</button>
+      </div>
     </div>
-    <div class="form-row">
-      <label for="info-name">名称</label>
-      <input id="info-name" type="text" maxlength="60" autocomplete="off" />
-    </div>
-    <div class="form-row">
-      <label for="info-home">首页地址（右键「首页」打开的网址，可留空）</label>
-      <input id="info-home" type="text" placeholder="https://…" autocomplete="off" spellcheck="false" />
-    </div>
-    <div class="modal-err" id="info-err" hidden></div>
-    <div class="modal-foot">
-      <div class="spacer"></div>
-      <button class="btn btn-outline btn-sm" id="btn-info-cancel">取消</button>
-      <button class="btn btn-primary btn-sm" id="btn-info-save">保存</button>
     </div>
   </div>
-</div>
 
 <div class="modal-mask" id="file-modal" hidden>
-  <div class="modal file-modal">
-    <div class="modal-head">
-      <div class="modal-title" id="file-modal-title">编辑文件</div>
-      <button class="icon-btn" id="file-modal-close" title="关闭">×</button>
+    <div class="modal-shell">
+    <div class="modal file-modal">
+      <div class="modal-head">
+        <div class="modal-title" id="file-modal-title">编辑文件</div>
+        <button class="icon-btn" id="file-modal-close" title="关闭">×</button>
+      </div>
+      <p class="hint" id="file-modal-hint" style="margin:0 0 8px">—</p>
+      <textarea id="file-text" class="file-editor" spellcheck="false" autocomplete="off"></textarea>
+      <div class="modal-err" id="file-err" hidden></div>
+      <div class="modal-foot">
+        <span class="hint" id="file-meta" style="margin:0">—</span>
+        <div class="spacer"></div>
+        <button class="btn btn-outline btn-sm" id="btn-file-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" id="btn-file-save">保存并生效</button>
+      </div>
     </div>
-    <p class="hint" id="file-modal-hint" style="margin:0 0 8px">—</p>
-    <textarea id="file-text" class="file-editor" spellcheck="false" autocomplete="off"></textarea>
-    <div class="modal-err" id="file-err" hidden></div>
-    <div class="modal-foot">
-      <span class="hint" id="file-meta" style="margin:0">—</span>
-      <div class="spacer"></div>
-      <button class="btn btn-outline btn-sm" id="btn-file-cancel">取消</button>
-      <button class="btn btn-primary btn-sm" id="btn-file-save">保存并生效</button>
     </div>
   </div>
-</div>
 
 <div class="modal-mask" id="scan-modal" hidden>
-  <div class="modal scan-modal">
-    <div class="modal-head">
-      <div class="modal-title">扫描主机</div>
-      <button class="icon-btn" id="scan-modal-close" title="关闭">×</button>
+    <div class="modal-shell">
+    <div class="modal scan-modal">
+      <div class="modal-head">
+        <div class="modal-title">扫描主机</div>
+        <button class="icon-btn" id="scan-modal-close" title="关闭">×</button>
+      </div>
+      <div class="scan-status" id="scan-status">准备扫描…</div>
+      <div class="scan-table">
+        <div class="scan-thead"><span>当前ip</span><span>MAC</span><span></span></div>
+        <div class="scan-body" id="scan-body"></div>
+      </div>
+      <p class="hint" id="scan-hint">扫描当前局域网内的所有设备（ARP 约 2 秒 + ARP 缓存；DHCP 模式再被动监听 10 秒，期间重连 WiFi 的主机也会出现）。点「添加」把设备加入主机列表，已添加的按钮变成「取消」，再点一下移出；路由器 / 本机不可添加。每台主机会自动分配一个 .200–.250 的 IP（扫描到的当前 IP 在保留段且空闲时沿用），主机卡片里可以删除。设备若还拿着路由器旧 IP（如手机 .102）：请在手机 WiFi 设置里「忘记此网络」再重连——清掉旧租约后手机会重新 DISCOVER，Sirocco 的 OFFER 比路由器快，能拿到分配的 .200–.250；只关开 WiFi 不够：手机会先请求旧 IP，路由器 ACK 比我们的 NAK 快约 0.5ms。</p>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button class="btn btn-outline btn-sm" id="btn-scan-again">重新扫描</button>
+        <button class="btn btn-primary btn-sm" id="btn-scan-done">关闭</button>
+      </div>
     </div>
-    <div class="scan-status" id="scan-status">准备扫描…</div>
-    <div class="scan-table">
-      <div class="scan-thead"><span>当前ip</span><span>MAC</span><span></span></div>
-      <div class="scan-body" id="scan-body"></div>
-    </div>
-    <p class="hint" id="scan-hint">扫描当前局域网内的所有设备（ARP 约 2 秒 + ARP 缓存；DHCP 模式再被动监听 10 秒，期间重连 WiFi 的主机也会出现）。点「添加」把设备加入主机列表，已添加的按钮变成「取消」，再点一下移出；路由器 / 本机不可添加。每台主机会自动分配一个 .200–.250 的 IP（扫描到的当前 IP 在保留段且空闲时沿用），主机卡片里可以删除。设备若还拿着路由器旧 IP（如手机 .102）：请在手机 WiFi 设置里「忘记此网络」再重连——清掉旧租约后手机会重新 DISCOVER，Sirocco 的 OFFER 比路由器快，能拿到分配的 .200–.250；只关开 WiFi 不够：手机会先请求旧 IP，路由器 ACK 比我们的 NAK 快约 0.5ms。</p>
-    <div class="modal-foot">
-      <div class="spacer"></div>
-      <button class="btn btn-outline btn-sm" id="btn-scan-again">重新扫描</button>
-      <button class="btn btn-primary btn-sm" id="btn-scan-done">关闭</button>
     </div>
   </div>
-</div>
 
 <div class="modal-mask" id="del-modal" hidden>
-  <div class="modal">
-    <div class="modal-head">
-      <div class="modal-title">删除订阅</div>
-      <button class="icon-btn" id="del-modal-close" title="关闭">×</button>
+    <div class="modal-shell">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">删除订阅</div>
+        <button class="icon-btn" id="del-modal-close" title="关闭">×</button>
+      </div>
+      <p class="del-text">确定删除订阅 <b id="del-name">—</b> 吗？</p>
+      <p class="hint" style="margin-top:6px">只删除本程序里的卡片和本地缓存，不会动 Clash Verge；如果它是当前订阅，会自动切换到下一张卡片。</p>
+      <div class="modal-foot">
+        <div class="spacer"></div>
+        <button class="btn btn-outline btn-sm" id="btn-del-cancel">取消</button>
+        <button class="btn btn-danger btn-sm" id="btn-del-confirm">删除</button>
+      </div>
     </div>
-    <p class="del-text">确定删除订阅 <b id="del-name">—</b> 吗？</p>
-    <p class="hint" style="margin-top:6px">只删除本程序里的卡片和本地缓存，不会动 Clash Verge；如果它是当前订阅，会自动切换到下一张卡片。</p>
-    <div class="modal-foot">
-      <div class="spacer"></div>
-      <button class="btn btn-outline btn-sm" id="btn-del-cancel">取消</button>
-      <button class="btn btn-danger btn-sm" id="btn-del-confirm">删除</button>
     </div>
   </div>
-</div>
 
 <div class="modal-mask" id="sub-modal" hidden>
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
-    <div class="modal-head">
-      <div class="modal-title" id="sub-modal-title">新建订阅</div>
-      <button class="icon-btn" id="sub-modal-close" title="关闭">×</button>
+    <div class="modal-shell">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sub-modal-title">
+      <div class="modal-head">
+        <div class="modal-title" id="sub-modal-title">新建订阅</div>
+        <button class="icon-btn" id="sub-modal-close" title="关闭">×</button>
+      </div>
+      <div class="form-row">
+        <label for="sub-form-name">名称（可选）</label>
+        <input id="sub-form-name" type="text" placeholder="留空则用订阅里的名称 / 域名" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <label for="sub-form-url">订阅链接</label>
+        <input id="sub-form-url" type="text" placeholder="https://…" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="form-row">
+        <label for="sub-form-file">本地 YAML 路径（三选一）</label>
+        <input id="sub-form-file" type="text" placeholder="C:\path\to\profile.yaml" autocomplete="off" spellcheck="false" />
+      </div>
+      <div class="form-row">
+        <label for="sub-form-content">或粘贴 Clash YAML</label>
+        <textarea id="sub-form-content" placeholder="proxies: …"></textarea>
+      </div>
+      <div class="modal-err" id="sub-form-err" hidden></div>
+      <div class="modal-foot">
+        <button class="btn btn-outline btn-sm" id="btn-sub-form-verge">从 Clash Verge 导入全部</button>
+        <div class="spacer"></div>
+        <button class="btn btn-outline btn-sm" id="btn-sub-cancel">取消</button>
+        <button class="btn btn-primary btn-sm" id="btn-sub-add">添加</button>
+      </div>
     </div>
-    <div class="form-row">
-      <label for="sub-form-name">名称（可选）</label>
-      <input id="sub-form-name" type="text" placeholder="留空则用订阅里的名称 / 域名" autocomplete="off" />
-    </div>
-    <div class="form-row">
-      <label for="sub-form-url">订阅链接</label>
-      <input id="sub-form-url" type="text" placeholder="https://…" autocomplete="off" spellcheck="false" />
-    </div>
-    <div class="form-row">
-      <label for="sub-form-file">本地 YAML 路径（三选一）</label>
-      <input id="sub-form-file" type="text" placeholder="C:\path\to\profile.yaml" autocomplete="off" spellcheck="false" />
-    </div>
-    <div class="form-row">
-      <label for="sub-form-content">或粘贴 Clash YAML</label>
-      <textarea id="sub-form-content" placeholder="proxies: …"></textarea>
-    </div>
-    <div class="modal-err" id="sub-form-err" hidden></div>
-    <div class="modal-foot">
-      <button class="btn btn-outline btn-sm" id="btn-sub-form-verge">从 Clash Verge 导入全部</button>
-      <div class="spacer"></div>
-      <button class="btn btn-outline btn-sm" id="btn-sub-cancel">取消</button>
-      <button class="btn btn-primary btn-sm" id="btn-sub-add">添加</button>
     </div>
   </div>
-</div>
 
 <div class="modal-mask" id="confirm-modal" hidden>
-  <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-    <div class="confirm-head">
-      <span class="confirm-ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>
-      </span>
-      <div class="confirm-copy">
-        <div class="confirm-title" id="confirm-title">确认</div>
-        <p class="confirm-text" id="confirm-text">—</p>
+    <div class="modal-shell">
+    <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="confirm-head">
+        <div class="confirm-copy">
+          <div class="confirm-title" id="confirm-title">确认</div>
+          <p class="confirm-text" id="confirm-text">—</p>
+        </div>
+        <button class="icon-btn" id="confirm-close" title="关闭">×</button>
       </div>
-      <button class="icon-btn" id="confirm-close" title="关闭">×</button>
+      <div class="confirm-actions">
+        <button class="btn btn-outline btn-sm" id="confirm-cancel">取消</button>
+        <button class="btn btn-danger btn-sm" id="confirm-ok">确定</button>
+      </div>
     </div>
-    <div class="confirm-actions">
-      <button class="btn btn-outline btn-sm" id="confirm-cancel">取消</button>
-      <button class="btn btn-danger btn-sm" id="confirm-ok">确定</button>
     </div>
   </div>
-</div>
 
 <script src="qrcode.js"></script>
 <script src="app.js"></script>

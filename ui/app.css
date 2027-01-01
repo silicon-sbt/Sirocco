@@ -551,7 +551,7 @@ html[data-theme="light"] .picker-menu { box-shadow: 0 16px 40px rgba(16, 18, 24,
   padding: 18px 20px 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, .5);
   animation: pickerIn .18s ease;
 }
-html[data-theme="light"] .modal { box-shadow: 0 24px 70px rgba(16, 18, 24, .18); }
+html[data-theme="light"] .modal { box-shadow: none; }   /* 阴影统一放在 .modal-shell 上（见文末弹窗样式） */
 .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .modal-title { font-size: 15px; font-weight: 650; }
 .icon-btn {
@@ -791,16 +791,25 @@ button.ver:hover { color: var(--text); }
 html[data-theme="light"] .card-hero { box-shadow: none; }
 
 /* ================= modal refresh（整套弹窗样式） ================= */
-.modal-mask { background: rgba(8, 9, 11, .62); backdrop-filter: blur(6px); padding: 24px; }
-html[data-theme="light"] .modal-mask { background: rgba(16, 18, 24, .42); }
+.modal-mask { background: rgba(8, 9, 11, .66); backdrop-filter: blur(7px); padding: 24px; }
+html[data-theme="light"] .modal-mask { background: rgba(16, 18, 24, .46); }
+
+/* 阴影放在外层 .modal-shell 上：.modal 带 overflow-y:auto 时，hyperellipse 兜底的图层模式
+   （::before 负 inset）会被裁成方角、还会多出横向/纵向滚动条——0.2.5 实测就是这么丑的。
+   去掉 .modal 自身阴影 → 兜底改走 clip-path 模式，圆角正常、不再有假滚动条；阴影交给 shell。 */
+.modal-shell {
+  max-width: 94vw; border-radius: var(--r-2xl);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
+  animation: modalIn .22s cubic-bezier(.2, .7, .2, 1);
+}
+html[data-theme="light"] .modal-shell { box-shadow: 0 24px 70px rgba(16, 18, 24, .20), 0 2px 6px rgba(16, 18, 24, .06); }
 .modal {
   width: min(520px, 94vw); max-height: 88vh; padding: 22px 24px 20px;
   border: 1px solid color-mix(in srgb, var(--text) 8%, var(--border));
   border-radius: var(--r-2xl);
-  box-shadow: 0 32px 90px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .35);
-  animation: modalIn .22s cubic-bezier(.2, .7, .2, 1);
+  box-shadow: none;   /* 必须留空：一旦有 box-shadow 就走图层模式（方角 + 假滚动条） */
+  animation: none;
 }
-html[data-theme="light"] .modal { box-shadow: 0 28px 80px rgba(16, 18, 24, .22), 0 2px 6px rgba(16, 18, 24, .06); }
 @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.975); } to { opacity: 1; transform: none; } }
 
 .modal-head { align-items: center; gap: 12px; margin-bottom: 16px; }
@@ -855,22 +864,12 @@ html[data-theme="light"] .form-row input, html[data-theme="light"] .form-row tex
 .file-modal .modal-head { margin-bottom: 10px; }
 .file-editor { padding: 12px 14px; border-radius: var(--r-md); }
 
-/* 确认弹窗（退出程序等）：图标 + 标题 + 正文 + 底部分隔操作区 */
-.confirm-modal { width: min(432px, 94vw); padding: 22px 22px 18px; }
-.confirm-head { display: flex; align-items: flex-start; gap: 14px; }
-.confirm-ico {
-  flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%;
-  display: grid; place-items: center; color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 24%, transparent);
-}
-.confirm-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
-.confirm-copy { flex: 1; min-width: 0; padding-top: 2px; }
-.confirm-title { font-size: 16.5px; font-weight: 650; letter-spacing: .2px; margin-bottom: 6px; line-height: 1.35; }
+/* 确认弹窗（退出程序等）：标题 + 正文 + 按钮，无图标、无分隔线（像系统确认框） */
+.confirm-modal { width: min(420px, 94vw); padding: 20px 22px 18px; }
+.confirm-head { display: flex; align-items: flex-start; gap: 12px; }
+.confirm-copy { flex: 1; min-width: 0; padding-top: 1px; }
+.confirm-title { font-size: 16.5px; font-weight: 650; letter-spacing: .2px; margin-bottom: 7px; line-height: 1.35; }
 .confirm-text { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
-.confirm-head .icon-btn { margin: -2px -6px 0 0; flex: 0 0 auto; }
-.confirm-actions {
-  display: flex; justify-content: flex-end; gap: 10px;
-  margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border);
-}
-@media (prefers-reduced-motion: reduce) { .modal { animation: none; } }
+.confirm-head .icon-btn { margin: -3px -6px 0 0; flex: 0 0 auto; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { .modal-shell { animation: none; } }
