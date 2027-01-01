@@ -220,7 +220,13 @@
       stepperHold = false;
       if (stepperHoldTimer) { clearTimeout(stepperHoldTimer); stepperHoldTimer = null; }
       steps = (st.action_steps && st.action_steps.length) ? st.action_steps.slice() : [];
-      if (!steps.length) { el.hidden = true; state.stepSig = ""; return; }   // 步骤表还没到：先不显示，别闪一下单段「启动中」
+      if (!steps.length) {   // 步骤表还没到：先不显示，别闪一下单段「启动中」
+        el.hidden = true;
+        state.stepSig = "";
+        var f0 = $("stepper-fill");
+        if (f0) f0.style.width = "0%";
+        return;
+      }
       cur = (typeof st.action_step === "number" && st.action_step >= 0) ? st.action_step : 0;
       if (cur > steps.length - 1) cur = steps.length - 1;
       stop = st.action === "stopping";
@@ -229,19 +235,25 @@
       if (stepperHold) return;           // 刚完成：保留一下「全部 ✓」再收起
       el.hidden = true;
       state.stepSig = "";
+      var f1 = $("stepper-fill");
+      if (f1) f1.style.width = "0%";
       return;
     }
     el.hidden = false;
     el.classList.toggle("stop", stop);
+    // 一条连续进度条（不分段）：当前在第 cur 步 → 填到该步骤区域中心；全部完成 → 100%
+    var pct = override ? 100 : Math.round(((cur + 0.5) / steps.length) * 100);
+    var fill = $("stepper-fill");
+    if (fill) fill.style.width = pct + "%";
     var sig = steps.join("|") + "#" + cur + (stop ? "S" : "") + (override ? "F" : "");
     if (sig === state.stepSig) return;
     state.stepSig = sig;
     var html = "";
     for (var i = 0; i < steps.length; i++) {
       var cls = override ? "done" : (i < cur ? "done" : (i === cur ? "cur" : "todo"));
-      html += "<div class='stp " + cls + "'><span class='stp-bar'></span><span class='stp-name'>" + esc(steps[i]) + "</span></div>";
+      html += "<span class='stp " + cls + "'>" + esc(steps[i]) + "</span>";
     }
-    $("stepper-steps").innerHTML = html;
+    $("stepper-labels").innerHTML = html;
   }
   function flashStepperDone() {
     var last = state.lastStepper;

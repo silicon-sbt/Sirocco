@@ -263,16 +263,18 @@ class UiContractTest(unittest.TestCase):
 
     def test_nav_glider_and_action_stepper(self):
         # 侧栏滑动高亮块 + 启动/停止「步骤进度条」（到哪一步，不是跑马灯）+ 动作中快速轮询
-        for i in ("nav-glider", "action-stepper", "stepper-steps"):
+        for i in ("nav-glider", "action-stepper", "stepper-fill", "stepper-labels"):
             self.assertIn(i, self.ids, "缺少元素 #%s" % i)
         for s in ("moveNavGlider", "navGliderReady", "renderStepper", "flashStepperDone", "scheduleFastPoll",
-                  "actionBase", "action_steps", "action_step", "stp-bar", "正在"):
+                  "actionBase", "action_steps", "action_step", "stepper-fill", "stepper-labels", "正在"):
             self.assertIn(s, self.js, "app.js 缺少 %s" % s)
         self.assertNotIn("action-progress", self.html)
+        self.assertNotIn("stepper-steps", self.html)          # 进度条不再分段（一条连续进度条）
+        self.assertNotIn("stp-bar", self.html)
         self.assertNotIn("progressSlide", _read("app.css"))   # 旧跑马灯已移除
         css = _read("app.css")
-        for s in (".nav-glider", ".nav-glider::before", ".action-stepper", ".stp-bar", ".stp.cur .stp-bar",
-                  "stepPulse", "prefers-reduced-motion"):
+        for s in (".nav-glider", ".nav-glider::before", ".action-stepper", ".stepper-track", ".stepper-fill",
+                  ".stepper-labels", ".stp.cur::before", "stepPulse", "prefers-reduced-motion"):
             self.assertIn(s, css, "app.css 缺少 %s" % s)
         # 步骤进度条位于仪表盘卡片下方、出口节点面板上方（红框位置）
         cards = self.html.index('class="cards"')
@@ -297,6 +299,11 @@ class UiContractTest(unittest.TestCase):
             self.assertIn(s, css, "app.css 缺少 %s" % s)
         self.assertIn("退出 Sirocco", self.js)
         self.assertIn("danger: true", self.js)
+        # 整套弹窗样式刷新：遮罩、圆角/阴影、标题、底部操作区、错误条、表单
+        for s in ("@keyframes modalIn", 'html[data-theme="light"] .modal-mask', ".modal-title", ".modal-foot .btn",
+                  ".form-row input, .form-row textarea", ".modal-err", ".qr-modal", ".scan-modal", ".file-modal",
+                  ".del-text"):
+            self.assertIn(s, css, "app.css 缺少弹窗样式 %s" % s)
 
 
 if __name__ == "__main__":
