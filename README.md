@@ -105,7 +105,7 @@
 | :---: | :---: | :---: |
 | ![订阅](docs/screenshots/subscriptions.png) | ![出口节点选择](docs/screenshots/node-picker.png) | ![连接方式](docs/screenshots/connect.png) |
 
-> 截图来自本机安装版 v0.2.7（MAC / 内网 IP / 订阅信息已替换为示例值）。
+> 截图来自本机安装版 v0.2.5（MAC / 内网 IP / 订阅信息已替换为示例值）。
 
 ## 快速开始
 
@@ -119,7 +119,7 @@ irm https://github.com/silicon-sbt/Sirocco/releases/latest/download/install.ps1 
 
 自动完成：下载最新版完整安装包 → 校验 SHA-256 → 静默安装 → **自动补前置**（WebView2 缺失静默装；Npcap 缺失时自动下载官方安装包并弹出安装向导）→ 启动 Sirocco。
 
-脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.7`（指定版本）、`-SkipPrereq`（跳过前置安装）、`-Mirror <前缀>`（下载镜像）。
+脚本参数（下载后运行）：`-Lite`（精简版）、`-NoLaunch`（装完不启动）、`-Version 0.2.5`（指定版本）、`-SkipPrereq`（跳过前置安装）、`-Mirror <前缀>`（下载镜像）。
 
 > **GitHub 打不开 / 很慢**：在链接前加镜像前缀，如 `https://gh-proxy.com/https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe`；脚本自带 `gh-proxy.com` / `ghproxy.net` / `gh.llkk.cc` 回退。
 

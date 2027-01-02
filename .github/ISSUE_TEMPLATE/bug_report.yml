@@ -44,7 +44,7 @@ body:
     attributes:
       label: Sirocco 版本
       description: 设置页 / 页面底部显示；请填确切版本号，不要写「最新版」
-      placeholder: 0.2.7
+      placeholder: 0.2.5
     validations:
       required: true
   - type: input

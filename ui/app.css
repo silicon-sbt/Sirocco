@@ -500,7 +500,7 @@ html[data-theme="light"] .picker-shell { box-shadow: 0 16px 40px rgba(16, 18, 24
   transition: border-color .18s ease, transform .18s ease, background .18s ease;
 }
 /* 注意：这里不能加 box-shadow —— WebView2 131 的 hyperellipse 圆角兜底遇到阴影会走图层模式，
-   而 color-mix 背景在图层里会解析成透明色 → 卡片变方/发白（0.2.6 切换订阅时就是这个毛病）。
+   而 color-mix 背景在图层里会解析成透明色 → 卡片变方/发白（切换订阅时踩过这个坑）。
    选中态用「强调色边框 + 淡底色」+「当前」角标表达，clip-path 兜底 + 原生 corner-shape 都正常。 */
 .sub-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--text) 4%, var(--panel-2)); transform: translateY(-1px); }
 .sub-card.active {

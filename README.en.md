@@ -90,7 +90,7 @@
 | :---: | :---: | :---: |
 | ![Subscriptions](docs/screenshots/subscriptions.png) | ![Exit node picker](docs/screenshots/node-picker.png) | ![Connection](docs/screenshots/connect.png) |
 
-> Screenshots from the installed v0.2.7 build (MAC / LAN IP / subscription data replaced with sample values).
+> Screenshots from the installed v0.2.5 build (MAC / LAN IP / subscription data replaced with sample values).
 
 ## Quick start
 
@@ -104,7 +104,7 @@ irm https://github.com/silicon-sbt/Sirocco/releases/latest/download/install.ps1 
 
 It downloads the latest full installer → verifies SHA-256 → installs silently → **adds prerequisites** (WebView2 silently if missing; Npcap downloaded from the official site and its wizard opened) → launches Sirocco.
 
-Script options (when run locally): `-Lite` (lite build), `-NoLaunch` (do not launch after install), `-Version 0.2.7` (pinned version), `-SkipPrereq` (skip prerequisites), `-Mirror <prefix>` (download mirror).
+Script options (when run locally): `-Lite` (lite build), `-NoLaunch` (do not launch after install), `-Version 0.2.5` (pinned version), `-SkipPrereq` (skip prerequisites), `-Mirror <prefix>` (download mirror).
 
 > **GitHub unreachable / slow**: prepend a mirror prefix, e.g. `https://gh-proxy.com/https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe`; the script tries `gh-proxy.com` / `ghproxy.net` / `gh.llkk.cc` as fallbacks.
 
