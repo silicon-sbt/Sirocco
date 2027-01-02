@@ -1878,52 +1878,107 @@
   function loadSubs() {
     return api("/api/subscriptions").then(renderSubs).catch(function () {});
   }
+  function subItem(id) {
+    var items = (state.subs && state.subs.items) || [];
+    for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i];
+    return null;
+  }
+  function subUsageHtml(it) {
+    var usage = it.usage || null;
+    var used = usage ? (Number(usage.upload) || 0) + (Number(usage.download) || 0) : 0;
+    var total = usage ? Number(usage.total) || 0 : 0;
+    var pct = total > 0 ? Math.max(0, Math.min(100, used / total * 100)) : 0;
+    if (usage && total > 0) {
+      return "<div class='sub-usage'><div class='sub-usage-text'><span class='used'>" + esc(fmtBytes(used)) +
+        "</span><span>/ " + esc(fmtBytes(total)) + "</span></div><div class='sub-bar'><div class='sub-bar-fill' style='width:" +
+        pct.toFixed(1) + "%'></div></div></div>";
+    }
+    return "<div class='sub-usage'><div class='sub-usage-text'><span>用量信息</span><span>" +
+      (it.kind === "paste" ? "粘贴导入" : it.kind === "file" ? "本地 YAML" : "订阅未提供") + "</span></div></div>";
+  }
+  function buildSubCard(id) {
+    var card = document.createElement("div");
+    card.className = "sub-card";
+    card.setAttribute("data-id", id);
+    card.setAttribute("title", "点击切换为当前订阅 · 右键更多操作");
+    card.innerHTML =
+      "<div class='sub-head'>" +
+        "<span class='sub-ico'><svg viewBox='0 0 24 24'><rect x='4' y='5' width='16' height='5' rx='1'/><rect x='4' y='14' width='16' height='5' rx='1'/></svg></span>" +
+        "<span class='sub-name'></span>" +
+        "<span class='sub-now' hidden>当前</span>" +
+        "<button type='button' class='sub-refresh' title='刷新订阅'><svg viewBox='0 0 24 24'><path d='M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7'/></svg></button>" +
+      "</div>" +
+      "<div class='sub-row'><span class='sub-host'></span><span class='sub-time'></span></div>" +
+      "<div class='sub-usage'></div>" +
+      "<div class='sub-foot'><span class='sub-meta'></span><button type='button' class='sub-del' title='删除订阅'>删除</button></div>";
+    card._ui = {
+      name: card.querySelector(".sub-name"),
+      now: card.querySelector(".sub-now"),
+      refresh: card.querySelector(".sub-refresh"),
+      host: card.querySelector(".sub-host"),
+      time: card.querySelector(".sub-time"),
+      usage: card.querySelector(".sub-usage"),
+      meta: card.querySelector(".sub-meta"),
+      del: card.querySelector(".sub-del")
+    };
+    // 事件里按 id 现查最新数据：卡片节点会被复用，闭包里的旧 name/active 不能用
+    card.addEventListener("click", function () {
+      var cur = subItem(id);
+      activateSub(id, cur ? cur.name : "", !!(cur && cur.active));
+    });
+    card.addEventListener("contextmenu", function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var cur = subItem(id);
+      if (cur) openSubCtx(ev.clientX, ev.clientY, cur);
+    });
+    card._ui.refresh.addEventListener("click", function (ev) {
+      ev.stopPropagation();
+      var cur = subItem(id);
+      refreshSub(id, !!(cur && cur.active), card._ui.refresh);
+    });
+    bindSubDelete(card._ui.del, id);
+    return card;
+  }
+  function updateSubCard(card, it) {
+    var ui = card._ui;
+    if (!ui) return;
+    var active = !!it.active;
+    if (card.classList.contains("active") !== active) card.classList.toggle("active", active);
+    if (ui.name.textContent !== (it.name || "未命名订阅")) ui.name.textContent = it.name || "未命名订阅";
+    if (ui.now.hidden !== !active) ui.now.hidden = !active;
+    var host = it.host || it.source_label || "—";
+    if (ui.host.textContent !== host) ui.host.textContent = host;
+    var ago = fmtAgo(it.updated_ts);
+    if (ui.time.textContent !== ago) ui.time.textContent = ago;
+    var usageHtml = subUsageHtml(it);
+    if (ui.usage._html !== usageHtml) { ui.usage.innerHTML = usageHtml; ui.usage._html = usageHtml; }
+    var meta = (it.proxies || 0) + " 节点 · " + (it.rules || 0) + " 规则";
+    if (ui.meta.textContent !== meta) ui.meta.textContent = meta;
+  }
+  // 原位更新（按 data-id 复用卡片 DOM）：切换订阅只改 class/文字，不重建整张网格 ——
+  // 之前 grid.innerHTML="" 全量重建两次（乐观一次 + 服务端一次），卡片会闪、圆角兜底也会重扫一遍。
   function renderSubs(data) {
     state.subs = data || { active: "", items: [] };
     var grid = $("sub-grid");
     var items = state.subs.items || [];
-    grid.innerHTML = "";
     $("sub-empty").hidden = items.length > 0;
-    items.forEach(function (it) {
-      var card = document.createElement("div");
-      card.className = "sub-card" + (it.active ? " active" : "");
-      card.setAttribute("data-id", it.id);
-      card.setAttribute("title", "点击切换为当前订阅 · 右键更多操作");
-      var usage = it.usage || null;
-      var used = usage ? (Number(usage.upload) || 0) + (Number(usage.download) || 0) : 0;
-      var total = usage ? Number(usage.total) || 0 : 0;
-      var pct = total > 0 ? Math.max(0, Math.min(100, used / total * 100)) : 0;
-      var usageHtml;
-      if (usage && total > 0) {
-        usageHtml = "<div class='sub-usage'><div class='sub-usage-text'><span class='used'>" + esc(fmtBytes(used)) +
-          "</span><span>/ " + esc(fmtBytes(total)) + "</span></div><div class='sub-bar'><div class='sub-bar-fill' style='width:" +
-          pct.toFixed(1) + "%'></div></div></div>";
-      } else {
-        usageHtml = "<div class='sub-usage'><div class='sub-usage-text'><span>用量信息</span><span>" +
-          (it.kind === "paste" ? "粘贴导入" : it.kind === "file" ? "本地 YAML" : "订阅未提供") + "</span></div></div>";
-      }
-      card.innerHTML =
-        "<div class='sub-head'>" +
-          "<span class='sub-ico'><svg viewBox='0 0 24 24'><rect x='4' y='5' width='16' height='5' rx='1'/><rect x='4' y='14' width='16' height='5' rx='1'/></svg></span>" +
-          "<span class='sub-name'>" + esc(it.name || "未命名订阅") + "</span>" +
-          (it.active ? "<span class='sub-now'>当前</span>" : "") +
-          "<button type='button' class='sub-refresh' title='刷新订阅'><svg viewBox='0 0 24 24'><path d='M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7'/></svg></button>" +
-        "</div>" +
-        "<div class='sub-row'><span class='sub-host'>" + esc(it.host || it.source_label || "—") + "</span><span class='sub-time'>" + esc(fmtAgo(it.updated_ts)) + "</span></div>" +
-        usageHtml +
-        "<div class='sub-foot'><span class='sub-meta'>" + esc((it.proxies || 0) + " 节点 · " + (it.rules || 0) + " 规则") +
-        "</span><button type='button' class='sub-del' title='删除订阅'>删除</button></div>";
-      card.addEventListener("click", function () { activateSub(it.id, it.name, !!it.active); });
-      card.addEventListener("contextmenu", function (ev) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openSubCtx(ev.clientX, ev.clientY, it);
-      });
-      var rbtn = card.querySelector(".sub-refresh");
-      rbtn.addEventListener("click", function (ev) { ev.stopPropagation(); refreshSub(it.id, !!it.active, rbtn); });
-      var dbtn = card.querySelector(".sub-del");
-      bindSubDelete(dbtn, it.id, it.name, !!it.active);
-      grid.appendChild(card);
+    var existing = {};
+    Array.prototype.forEach.call(grid.children, function (c) {
+      var cid = c.getAttribute("data-id");
+      if (cid) existing[cid] = c;
+    });
+    var keep = {};
+    items.forEach(function (it, idx) {
+      keep[it.id] = true;
+      var card = existing[it.id] || buildSubCard(it.id);
+      updateSubCard(card, it);
+      var at = grid.children[idx];
+      if (at !== card) grid.insertBefore(card, at || null);
+    });
+    Array.prototype.slice.call(grid.children).forEach(function (c) {
+      var cid = c.getAttribute("data-id");
+      if (!keep[cid]) grid.removeChild(c);
     });
   }
   function activateSub(id, name, alreadyActive) {
@@ -2015,7 +2070,7 @@
       loadSubs();
     });
   }
-  function bindSubDelete(btn, id, name, active) {
+  function bindSubDelete(btn, id) {
     var armed = false, timer = null;
     btn.addEventListener("click", function (ev) {
       ev.stopPropagation();
@@ -2028,8 +2083,9 @@
         return;
       }
       clearTimeout(timer);
+      var cur = subItem(id) || {};
       btn.disabled = true;
-      deleteSub(id, name, active);
+      deleteSub(id, cur.name || "", !!cur.active);
     });
   }
   function importSubUrl() {
@@ -2641,6 +2697,7 @@
   /* ---------------- custom picker ---------------- */
   function createPicker(rootId, btnId, menuId, labelId, onSelect) {
     var root = $(rootId), btn = $(btnId), menu = $(menuId), label = $(labelId);
+    var shell = menu.parentNode && menu.parentNode.classList && menu.parentNode.classList.contains("picker-shell") ? menu.parentNode : null;
     var picker = {
       root: root, btn: btn, menu: menu, label: label, onSelect: onSelect,
       groups: [], value: "", disabled: false, open: false, sig: "",
@@ -2706,6 +2763,16 @@
         if (picker.disabled) return;
         if (openPicker && openPicker !== picker) openPicker.close();
         picker.open = true;
+        if (shell) {
+          // 挂到 body + fixed 定位：不被 panel 的 clip-path 裁、不被别的 panel 盖住，深浅色一致
+          var r = btn.getBoundingClientRect();
+          if (shell.parentNode !== document.body) document.body.appendChild(shell);
+          menu.style.maxHeight = Math.min(370, Math.max(160, window.innerHeight - r.bottom - 18)) + "px";
+          shell.style.left = Math.round(r.left) + "px";
+          shell.style.top = Math.round(r.bottom + 6) + "px";
+          shell.style.width = Math.round(r.width) + "px";
+          shell.hidden = false;
+        }
         menu.hidden = false;
         btn.setAttribute("aria-expanded", "true");
         openPicker = picker;
@@ -2717,6 +2784,7 @@
       close: function () {
         picker.open = false;
         menu.hidden = true;
+        if (shell) shell.hidden = true;
         btn.setAttribute("aria-expanded", "false");
         if (openPicker === picker) openPicker = null;
       },
@@ -2750,8 +2818,14 @@
     modePicker = createPicker("mode-picker", "mode-picker-btn", "mode-picker-menu", "mode-picker-label",
       function (value) { changeMode(value); });
     document.addEventListener("click", function (ev) {
-      if (openPicker && !openPicker.root.contains(ev.target)) openPicker.close();
+      if (!openPicker) return;
+      // 菜单被挂到 body 上：点在菜单里不算外部点击（选项自己的 click 会先处理完再关闭）
+      var insideMenu = openPicker.menu && openPicker.menu.parentNode && openPicker.menu.parentNode.contains(ev.target);
+      if (!openPicker.root.contains(ev.target) && !insideMenu) openPicker.close();
     });
+    var mainEl = document.querySelector(".main");
+    if (mainEl) mainEl.addEventListener("scroll", function () { if (openPicker) openPicker.close(); }, { passive: true });
+    window.addEventListener("resize", function () { if (openPicker) openPicker.close(); });
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && openPicker) { var p = openPicker; p.close(); if (p.btn) p.btn.focus(); }
     });

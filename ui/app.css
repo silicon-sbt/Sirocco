@@ -415,8 +415,8 @@ body {
   transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
 }
 .picker-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.picker-btn:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
-.picker-btn[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.picker-btn:focus-visible { outline: none; border-color: var(--accent); }
+.picker-btn[aria-expanded="true"] { border-color: var(--accent); }
 .picker-btn:disabled { opacity: .55; cursor: default; }
 .picker-current { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; }
 .picker-current .opt-name { overflow: hidden; text-overflow: ellipsis; }
@@ -426,14 +426,22 @@ body {
   border-top: 5px solid var(--muted); transition: transform .18s ease;
 }
 .picker-btn[aria-expanded="true"] .picker-caret { transform: rotate(180deg); }
-.picker-menu {
-  position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; right: 0;
-  min-width: 100%; max-height: 370px; overflow-y: auto; padding: 6px;
-  border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--panel);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .38);
+/* 下拉菜单挂到 body 上（fixed 定位，JS 算位置）：不然在深色主题里 .panel 的 clip-path 会把菜单裁掉，
+   浅色主题里 .panel 的 isolation 图层也会盖住它。阴影在 shell，菜单本体走 clip-path。 */
+.picker-shell {
+  position: fixed; z-index: 90; left: 0; top: 0;
+  border-radius: var(--r-lg); box-shadow: 0 16px 40px rgba(0, 0, 0, .38);
   animation: pickerIn .15s ease;
 }
-html[data-theme="light"] .picker-menu { box-shadow: 0 16px 40px rgba(16, 18, 24, .16); }
+html[data-theme="light"] .picker-shell { box-shadow: 0 16px 40px rgba(16, 18, 24, .16); }
+.picker-shell[hidden] { display: none !important; }
+/* 阴影在 shell 上，菜单本体去阴影 → clip-path 兜底；滚动条不再被 ::before 假溢出撑出来（之前 34 个节点时乱成一团） */
+.picker-menu {
+  position: static; left: auto; right: auto; top: auto; min-width: 0;
+  max-height: 370px; overflow-y: auto; padding: 6px;
+  border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--panel);
+  box-shadow: none; animation: none;
+}
 .picker-menu[hidden] { display: none !important; }
 @keyframes pickerIn { from { opacity: 0; transform: translateY(-5px) scale(.992); } to { opacity: 1; transform: none; } }
 .picker-group { font-size: 11px; color: var(--muted); padding: 8px 10px 4px; letter-spacing: .2px; }
@@ -480,7 +488,7 @@ html[data-theme="light"] .picker-menu { box-shadow: 0 16px 40px rgba(16, 18, 24,
   border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
   font-size: 13px; outline: none; transition: border-color .15s ease, box-shadow .15s ease;
 }
-.sub-url-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.sub-url-input:focus { border-color: var(--accent); }
 .sub-toolbar .btn { height: 40px; padding: 0 18px; display: inline-flex; align-items: center; }
 .sub-hint-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 14px; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent); font-size: 12px; cursor: pointer; }
@@ -489,14 +497,18 @@ html[data-theme="light"] .picker-menu { box-shadow: 0 16px 40px rgba(16, 18, 24,
 .sub-card {
   position: relative; background: var(--panel-2); border: 1px solid var(--border);
   border-radius: var(--r-lg); padding: 14px 14px 11px; cursor: pointer;
-  transition: border-color .16s ease, transform .16s ease, background .16s ease, box-shadow .16s ease;
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
 }
-.sub-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); transform: translateY(-1px); }
+/* 注意：这里不能加 box-shadow —— WebView2 131 的 hyperellipse 圆角兜底遇到阴影会走图层模式，
+   而 color-mix 背景在图层里会解析成透明色 → 卡片变方/发白（0.2.6 切换订阅时就是这个毛病）。
+   选中态用「强调色边框 + 淡底色」+「当前」角标表达，clip-path 兜底 + 原生 corner-shape 都正常。 */
+.sub-card:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--text) 4%, var(--panel-2)); transform: translateY(-1px); }
 .sub-card.active {
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent), 0 6px 18px color-mix(in srgb, var(--accent) 14%, transparent);
-  background: color-mix(in srgb, var(--accent) 5%, var(--panel-2));
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel-2));
 }
+.sub-card.active:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
+.sub-now[hidden] { display: none !important; }
 .sub-head { display: flex; align-items: center; gap: 9px; }
 .sub-ico {
   width: 24px; height: 24px; flex: 0 0 auto; border-radius: var(--r-xs); display: grid; place-items: center;
@@ -566,7 +578,7 @@ html[data-theme="light"] .modal { box-shadow: none; }   /* 阴影统一放在 .m
   color: var(--text); padding: 8px 11px; font-size: 12.5px; outline: none; font-family: inherit;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
-.form-row input:focus, .form-row textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+.form-row input:focus, .form-row textarea:focus { border-color: var(--accent); }
 .form-row textarea { min-height: 84px; resize: vertical; font-family: "Cascadia Mono", Consolas, monospace; }
 .modal-err { font-size: 12px; color: var(--danger); margin: 2px 0 8px; }
 .modal-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
@@ -612,7 +624,7 @@ html[data-theme="light"] .ctx-menu { box-shadow: 0 18px 50px rgba(16, 18, 24, .1
   font-size: 11.5px; line-height: 1.55; outline: none; white-space: pre; overflow: auto;
 }
 html[data-theme="light"] .file-editor { background: #fbfbfc; }
-.file-editor:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
+.file-editor:focus { border-color: var(--accent); }
 .del-text { font-size: 13.5px; margin: 4px 0 0; }
 .del-text b { color: var(--text); }
 /* ---------------- host list (主机 card, ref. 图二) ---------------- */
@@ -873,3 +885,7 @@ html[data-theme="light"] .form-row input, html[data-theme="light"] .form-row tex
 .confirm-head .icon-btn { margin: -3px -6px 0 0; flex: 0 0 auto; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) { .modal-shell { animation: none; } }
+
+/* 节点下拉菜单要盖住下面的「流量统计」面板：浅色主题下 .panel 走 hyperellipse 图层模式会带 isolation:isolate
+   （自成一个层叠上下文），同级的后面面板会盖住下拉菜单 → 把 node-panel 抬到自己的一层。 */
+.node-panel { position: relative; z-index: 30; }

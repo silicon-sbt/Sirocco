@@ -289,6 +289,33 @@ class UiContractTest(unittest.TestCase):
         self.assertIn("action_steps", src)
         self.assertIn("action_step", src)
 
+    def test_subscription_switch_inplace_and_picker_shell(self):
+        # 切换订阅原位更新（不重建网格 → 不闪）；选中卡不用 box-shadow（否则圆角兜底走图层变方角/发白）
+        for fn in ("buildSubCard", "updateSubCard", "subItem", "subUsageHtml"):
+            self.assertIn(fn, self.js, "app.js 缺少 %s" % fn)
+        self.assertNotIn('grid.innerHTML = ""', self.js)   # 订阅网格不再整表重建
+        self.assertIn("grid.insertBefore(card", self.js)
+        css = _read("app.css")
+        active = re.search(r"\.sub-card\.active\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(active)
+        self.assertNotIn("box-shadow", active.group(1), "选中订阅卡不能有 box-shadow（WebView2 圆角兜底会方角）")
+        self.assertIn("color-mix(in srgb, var(--accent) 7%", active.group(1))
+        # 下拉选择器：菜单挂到 body（fixed 定位，不被 panel 的 clip-path/图层裁或盖），阴影在 .picker-shell
+        self.assertEqual(self.html.count('class="picker-shell"'), 2)
+        self.assertIn(".picker-shell", css)
+        self.assertIn(".picker-shell[hidden]", css)
+        self.assertIn("position: fixed", css)
+        for s in ("document.body.appendChild(shell)", "getBoundingClientRect", "insideMenu", "openPicker.close()"):
+            self.assertIn(s, self.js, "app.js 缺少 %s" % s)
+        menu = re.search(r"\.picker-menu\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(menu)
+        self.assertIn("box-shadow: none", menu.group(1))
+        for fn in ("picker-shell", "shell.hidden"):
+            self.assertIn(fn, self.js, "app.js 缺少 %s" % fn)
+        # squircle 控件去掉 focus/展开 box-shadow（图层切换会闪、color-mix 阴影色解析不了）
+        self.assertIn(".picker-btn:focus-visible { outline: none; border-color: var(--accent); }", css)
+        self.assertIn(".sub-url-input:focus { border-color: var(--accent); }", css)
+
     def test_confirm_dialog_and_hero_corners(self):
         # 退出确认弹窗：无红色电源图标、无分隔线；浅色主题渐变卡不再变方角
         self.assertNotIn("confirm-ico", self.html)

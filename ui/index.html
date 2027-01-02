@@ -57,7 +57,7 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>
         <span id="theme-label">切换外观</span>
       </button>
-      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.6 · GPL-3.0</button>
+      <button type="button" class="ver" id="app-version" title="点击打开下载页（检查更新）">v0.2.7 · GPL-3.0</button>
     </div>
   </aside>
 
@@ -216,7 +216,9 @@
               <span class="picker-current" id="node-picker-label">—</span>
               <span class="picker-caret"></span>
             </button>
-            <div class="picker-menu" id="node-picker-menu" role="listbox" hidden></div>
+            <div class="picker-shell" hidden>
+              <div class="picker-menu" id="node-picker-menu" role="listbox" hidden></div>
+            </div>
           </div>
           <button class="btn btn-outline btn-sm" id="btn-nat-test">测 NAT</button>
         </div>
@@ -276,7 +278,9 @@
               <span class="picker-current" id="mode-picker-label">—</span>
               <span class="picker-caret"></span>
             </button>
-            <div class="picker-menu" id="mode-picker-menu" role="listbox" hidden></div>
+            <div class="picker-shell" hidden>
+              <div class="picker-menu" id="mode-picker-menu" role="listbox" hidden></div>
+            </div>
           </div>
         </div>
         <div class="mode-view" id="mode-dhcp">
