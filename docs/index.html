@@ -57,9 +57,16 @@
   .note b { color: #c9ccd5; font-weight: 600; }
   ul.req { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: #c9ccd5; }
   ul.req li { margin: 4px 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 18px; }
+  .badges img { height: 20px; display: block; }
+  .badges a { display: block; }
+  .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); display: block; }
+  .shots figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; text-align: center; }
   footer { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 38px; padding-bottom: 30px; }
   footer a { color: #8b8d96; }
-  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } .wrap { padding-top: 34px; } }
+  @media (max-width: 640px) { .steps { grid-template-columns: 1fr; } .shots { grid-template-columns: 1fr; } .wrap { padding-top: 34px; } }
 </style>
 </head>
 <body>
@@ -77,6 +84,18 @@
       <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-portable.zip">便携版 zip</a>
       <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco">GitHub 仓库</a>
       <a class="btn btn-ghost" href="https://github.com/silicon-sbt/Sirocco/releases">全部版本 / 校验和</a>
+    </div>
+
+    <div class="badges">
+      <a href="https://github.com/silicon-sbt/Sirocco/actions/workflows/ci.yml"><img src="https://github.com/silicon-sbt/Sirocco/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+      <a href="https://github.com/silicon-sbt/Sirocco/releases"><img src="https://img.shields.io/github/v/release/silicon-sbt/Sirocco?label=release&color=2ea043&style=flat-square" alt="Release" /></a>
+      <a href="https://github.com/silicon-sbt/Sirocco/releases"><img src="https://img.shields.io/github/downloads/silicon-sbt/Sirocco/latest/total?label=latest%20downloads&color=2ea043&style=flat-square" alt="Latest downloads" /></a>
+      <a href="https://github.com/silicon-sbt/Sirocco/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg?style=flat-square" alt="License: GPL-3.0" /></a>
+      <a href="https://github.com/silicon-sbt/Sirocco/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078d6?logo=windows&logoColor=white&style=flat-square" alt="Platform" /></a>
+      <a href="https://github.com/silicon-sbt/Sirocco/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/tests-338%20passed-2ea043?style=flat-square" alt="338 tests passed" /></a>
+      <a href="https://tauri.app"><img src="https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white&style=flat-square" alt="Tauri 2" /></a>
+      <a href="https://github.com/MetaCubeX/mihomo"><img src="https://img.shields.io/badge/core-mihomo-6d4aff?style=flat-square" alt="mihomo" /></a>
+      <a href="https://github.com/silicon-sbt/Sirocco/stargazers"><img src="https://img.shields.io/github/stars/silicon-sbt/Sirocco?style=flat-square&logo=github" alt="Stars" /></a>
     </div>
   </div>
 
@@ -98,6 +117,15 @@
   </div>
 
   <div class="card">
+    <h2>界面预览</h2>
+    <div class="shots">
+      <figure><img src="screenshots/dashboard-light.png" alt="仪表盘 · 浅色" loading="lazy" /><figcaption>仪表盘 · 浅色</figcaption></figure>
+      <figure><img src="screenshots/dashboard-dark.png" alt="仪表盘 · 深色" loading="lazy" /><figcaption>仪表盘 · 深色</figcaption></figure>
+    </div>
+    <p class="note">来自安装版 v0.2.7 的真实界面（MAC / 内网 IP / 订阅信息已替换为示例值）。订阅、节点选择、连接方式等更多截图见 <a href="https://github.com/silicon-sbt/Sirocco#界面预览">README</a> · <a href="https://github.com/silicon-sbt/Sirocco/blob/main/README.en.md">English README</a>。</p>
+  </div>
+
+  <div class="card">
     <h2>装之前先看</h2>
     <ul class="req">
       <li><b>不用自己去别处下载前置</b>：<b>Npcap</b>（抓帧 / 注入必需；许可原因不随包分发）——一键安装脚本 / 安装包会自动从 <a href="https://npcap.com">npcap.com</a> 下载官方安装包并弹出安装向导（弹 UAC，点 Install 即可）；装完才发现缺，也可以到 Sirocco「首次设置」点「一键下载并安装 Npcap」。<b>WebView2 Runtime</b> 缺失时安装包内置的微软引导程序会静默安装（Win11 通常自带）。</li>
@@ -108,7 +136,7 @@
   </div>
 
   <footer>
-    Sirocco（原 Aegis）· GPL-3.0 · <a href="https://github.com/silicon-sbt/Sirocco">github.com/silicon-sbt/Sirocco</a>
+    Sirocco（原 Aegis）· GPL-3.0 · <a href="https://github.com/silicon-sbt/Sirocco">github.com/silicon-sbt/Sirocco</a> · <a href="https://github.com/silicon-sbt/Sirocco/blob/main/README.en.md">English</a>
   </footer>
 </div>
 <script>
