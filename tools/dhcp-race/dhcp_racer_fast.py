@@ -139,7 +139,7 @@ def main():
     ap.add_argument("--pc-ip", required=True)
     ap.add_argument("--pc-mac", default="", help="源 MAC（留空则从网卡读取）")
     ap.add_argument("--switch-mac", required=True)
-    ap.add_argument("--offer-ip", default="192.168.0.240")
+    ap.add_argument("--offer-ip", default="192.0.2.240")
     ap.add_argument("--hosts", default="", help="多主机 MAC=IP,...（单主机可不传）")
     ap.add_argument("--gateway", required=True)
     ap.add_argument("--dns", required=True)

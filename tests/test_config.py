@@ -11,8 +11,8 @@ from sirocco import config as config_mod
 
 ADAPTER = {
     "Name": "eth0",
-    "MacAddress": "10-FF-E0-05-09-72",
-    "ipv4": {"ip": "192.168.0.106", "prefix": 24, "gateway": "192.168.0.1"},
+    "MacAddress": "10-20-30-40-50-60",
+    "ipv4": {"ip": "192.0.2.106", "prefix": 24, "gateway": "192.0.2.1"},
 }
 
 
@@ -25,8 +25,8 @@ def base_cfg(tmp):
         f.write(make_profile_yaml())
     cfg = copy.deepcopy(config_mod.DEFAULTS)
     cfg["network"]["interface"] = "eth0"
-    cfg["network"]["console_mac"] = "E8-A0-CD-D5-56-9B"
-    cfg["network"]["console_ip"] = "192.168.0.240"
+    cfg["network"]["console_mac"] = "A0-B1-C2-D3-E4-F5"
+    cfg["network"]["console_ip"] = "192.0.2.240"
     cfg["mihomo"]["binary"] = exe
     cfg["mihomo"]["profile"] = prof
     cfg["paths"] = {"logs": os.path.join(tmp, "logs"),
@@ -69,22 +69,22 @@ class ResolveTest(unittest.TestCase):
                 out, warns = config_mod.resolve(cfg)
             net = out["network"]
             self.assertEqual(net["interface"], "eth0")
-            self.assertEqual(net["pc_ip"], "192.168.0.106")
-            self.assertEqual(net["pc_mac"], "10-FF-E0-05-09-72")
-            self.assertEqual(net["gateway"], "192.168.0.106")
-            self.assertEqual(net["dns"], "192.168.0.106")
-            self.assertEqual(net["router"], "192.168.0.1")
+            self.assertEqual(net["pc_ip"], "192.0.2.106")
+            self.assertEqual(net["pc_mac"], "10-20-30-40-50-60")
+            self.assertEqual(net["gateway"], "192.0.2.106")
+            self.assertEqual(net["dns"], "192.0.2.106")
+            self.assertEqual(net["router"], "192.0.2.1")
             self.assertEqual(out["mihomo"]["profile"], cfg["mihomo"]["profile"])
             self.assertEqual(warns, [])
 
     def test_resolve_uses_explicit_gateway_dns(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = base_cfg(tmp)
-            cfg["network"]["gateway"] = "192.168.0.1"
+            cfg["network"]["gateway"] = "192.0.2.1"
             cfg["network"]["dns"] = "223.5.5.5"
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER):
                 out, _ = config_mod.resolve(cfg)
-            self.assertEqual(out["network"]["gateway"], "192.168.0.1")
+            self.assertEqual(out["network"]["gateway"], "192.0.2.1")
             self.assertEqual(out["network"]["dns"], "223.5.5.5")
 
     def test_resolve_auto_console_ip(self):
@@ -92,11 +92,11 @@ class ResolveTest(unittest.TestCase):
             cfg = base_cfg(tmp)
             cfg["network"]["console_ip"] = "auto"
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER), \
-                 mock.patch.object(config_mod.netinfo, "pick_free_ip", return_value="192.168.0.240") as free:
+                 mock.patch.object(config_mod.netinfo, "pick_free_ip", return_value="192.0.2.240") as free:
                 out, warns = config_mod.resolve(cfg)
-            self.assertEqual(out["network"]["console_ip"], "192.168.0.240")
+            self.assertEqual(out["network"]["console_ip"], "192.0.2.240")
             free.assert_called_once()
-            self.assertTrue(any("192.168.0.240" in w for w in warns))
+            self.assertTrue(any("192.0.2.240" in w for w in warns))
 
     def test_resolve_auto_console_ip_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -202,9 +202,9 @@ class ResolveTest(unittest.TestCase):
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER):
                 out, _ = config_mod.resolve(cfg)
             self.assertEqual(out["network"]["mode"], "manual")
-            self.assertEqual(out["network"]["gateway"], "192.168.0.106")
-            self.assertEqual(out["network"]["dns"], "192.168.0.106")
-            self.assertEqual(out["network"]["console_ip"], "192.168.0.240")
+            self.assertEqual(out["network"]["gateway"], "192.0.2.106")
+            self.assertEqual(out["network"]["dns"], "192.0.2.106")
+            self.assertEqual(out["network"]["console_ip"], "192.0.2.240")
 
     def test_resolve_invalid_mode_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -219,45 +219,45 @@ class ResolveTest(unittest.TestCase):
             cfg = base_cfg(tmp)
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER):
                 out, _ = config_mod.resolve(cfg)
-            self.assertEqual(out["network"]["hosts"], [{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
-            self.assertEqual(out["network"]["console_mac"], "E8-A0-CD-D5-56-9B")
+            self.assertEqual(out["network"]["hosts"], [{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
+            self.assertEqual(out["network"]["console_mac"], "A0-B1-C2-D3-E4-F5")
 
     def test_resolve_multiple_hosts_mirror_first(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = base_cfg(tmp)
             cfg["network"]["hosts"] = [
-                {"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                {"mac": "8e-4d-2f-b0-ef-ea", "ip": "192.168.0.241"},
+                {"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                {"mac": "a0-b1-c2-d3-e4-f6", "ip": "192.0.2.241"},
             ]
             cfg["network"]["console_mac"] = "auto"
             cfg["network"]["console_ip"] = "auto"
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER):
                 out, _ = config_mod.resolve(cfg)
-            self.assertEqual([h["ip"] for h in out["network"]["hosts"]], ["192.168.0.240", "192.168.0.241"])
-            self.assertEqual(out["network"]["hosts"][1]["mac"], "8E-4D-2F-B0-EF-EA")
-            self.assertEqual(out["network"]["console_mac"], "E8-A0-CD-D5-56-9B")
-            self.assertEqual(out["network"]["console_ip"], "192.168.0.240")
+            self.assertEqual([h["ip"] for h in out["network"]["hosts"]], ["192.0.2.240", "192.0.2.241"])
+            self.assertEqual(out["network"]["hosts"][1]["mac"], "A0-B1-C2-D3-E4-F6")
+            self.assertEqual(out["network"]["console_mac"], "A0-B1-C2-D3-E4-F5")
+            self.assertEqual(out["network"]["console_ip"], "192.0.2.240")
 
     def test_resolve_extra_host_auto_ip_avoids_used(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = base_cfg(tmp)
             cfg["network"]["hosts"] = [
-                {"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                {"mac": "8e-4d-2f-b0-ef-ea", "ip": "auto"},
+                {"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                {"mac": "a0-b1-c2-d3-e4-f6", "ip": "auto"},
             ]
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER), \
-                 mock.patch.object(config_mod.netinfo, "pick_free_ip", return_value="192.168.0.241") as free:
+                 mock.patch.object(config_mod.netinfo, "pick_free_ip", return_value="192.0.2.241") as free:
                 out, warns = config_mod.resolve(cfg)
-            self.assertEqual(out["network"]["hosts"][1]["ip"], "192.168.0.241")
-            self.assertIn("192.168.0.240", free.call_args.kwargs["exclude"])
-            self.assertTrue(any("192.168.0.241" in w for w in warns))
+            self.assertEqual(out["network"]["hosts"][1]["ip"], "192.0.2.241")
+            self.assertIn("192.0.2.240", free.call_args.kwargs["exclude"])
+            self.assertTrue(any("192.0.2.241" in w for w in warns))
 
     def test_resolve_duplicate_host_ip_raises(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = base_cfg(tmp)
             cfg["network"]["hosts"] = [
-                {"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                {"mac": "8e-4d-2f-b0-ef-ea", "ip": "192.168.0.240"},
+                {"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                {"mac": "a0-b1-c2-d3-e4-f6", "ip": "192.0.2.240"},
             ]
             with mock.patch.object(config_mod.netinfo, "pick_interface", return_value=ADAPTER):
                 with self.assertRaises(RuntimeError):

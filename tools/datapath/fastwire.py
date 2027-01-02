@@ -17,7 +17,7 @@ _FMT_UDP = struct.Struct("!HHHH")
 
 
 def mac_to_bytes(mac):
-    """'E8-A0-CD-D5-56-9B' / 'e8:a0:...' -> 6 bytes."""
+    """'A0-B1-C2-D3-E4-F5' / 'e8:a0:...' -> 6 bytes."""
     return bytes.fromhex(mac.replace("-", ":").replace(":", ""))
 
 

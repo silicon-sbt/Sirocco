@@ -25,8 +25,8 @@ class AppTestBase(unittest.TestCase):
         with open(self.profile, "w", encoding="utf-8") as f:
             f.write(make_profile_yaml())
         cfg = copy.deepcopy(config_mod.DEFAULTS)
-        cfg["network"].update({"interface": "eth0", "console_mac": "E8-A0-CD-D5-56-9B",
-                               "console_ip": "192.168.0.240"})
+        cfg["network"].update({"interface": "eth0", "console_mac": "A0-B1-C2-D3-E4-F5",
+                               "console_ip": "192.0.2.240"})
         cfg["mihomo"]["binary"] = self.core_exe
         cfg["mihomo"]["profile"] = self.profile
         cfg["paths"] = {"logs": os.path.join(self.tmp, "logs"),
@@ -44,9 +44,9 @@ class AppTestBase(unittest.TestCase):
         self._tmp.cleanup()
 
     def _resolved(self, **net_over):
-        net = {"interface": "eth0", "pc_ip": "192.168.0.106", "pc_mac": "10-FF-E0-05-09-72",
-               "console_mac": "E8-A0-CD-D5-56-9B", "console_ip": "192.168.0.240",
-               "gateway": "192.168.0.106", "dns": "192.168.0.106", "router": "192.168.0.1",
+        net = {"interface": "eth0", "pc_ip": "192.0.2.106", "pc_mac": "10-20-30-40-50-60",
+               "console_mac": "A0-B1-C2-D3-E4-F5", "console_ip": "192.0.2.240",
+               "gateway": "192.0.2.106", "dns": "192.0.2.106", "router": "192.0.2.1",
                "dns_upstream": "223.5.5.5", "prefix": 24, "mode": "dhcp",
                "subnet_mask": "255.255.255.0", "lease_seconds": 300}
         net.update(net_over)
@@ -64,8 +64,8 @@ class AppTestBase(unittest.TestCase):
         if resolved is None:
             resolved = self._resolved()
         if adapters is None:
-            adapters = [{"name": "eth0", "description": "Realtek", "ip": "192.168.0.106",
-                         "mac": "10-FF-E0-05-09-72", "gateway": "192.168.0.1", "link_speed": "100 Mbps"}]
+            adapters = [{"name": "eth0", "description": "Realtek", "ip": "192.0.2.106",
+                         "mac": "10-20-30-40-50-60", "gateway": "192.0.2.1", "link_speed": "100 Mbps"}]
         if profile is None:
             profile = {"mode": "subscription", "path": self.profile, "exists": True,
                        "source": "example.com · 远程订阅", "cached": True}
@@ -103,7 +103,7 @@ class SetupApiTest(AppTestBase):
         self.assertEqual(s["adapter"]["name"], "eth0")
         self.assertEqual(s["system"]["mihomo"], "v1.19.35")
         self.assertTrue(s["system"]["mihomo_bundled"])
-        self.assertEqual(s["console"]["mac"], "E8-A0-CD-D5-56-9B")
+        self.assertEqual(s["console"]["mac"], "A0-B1-C2-D3-E4-F5")
         self.assertEqual(s["profile"]["mode"], "subscription")
         self.assertEqual(s["subscription"]["proxies"], 34)
 
@@ -171,12 +171,12 @@ class UpdateSetupTest(AppTestBase):
     def test_update_console_mac_normalized(self):
         with mock.patch.object(self.app, "adapters", return_value=[{"name": "eth0"}]), \
              mock.patch.object(self.app, "setup", return_value={"stub": True}):
-            res = self.app.update_setup({"console_mac": "e8:a0:cd:d5:56:9c", "restart": False})
+            res = self.app.update_setup({"console_mac": "a0:b1:c2:d3:e4:f7", "restart": False})
         self.assertTrue(res["ok"])
         self.assertTrue(res["changed"])
         self.assertEqual(res["setup"], {"stub": True})
         cfg = config_mod.load(self.cfg_path)
-        self.assertEqual(cfg["network"]["console_mac"], "E8-A0-CD-D5-56-9C")
+        self.assertEqual(cfg["network"]["console_mac"], "A0-B1-C2-D3-E4-F7")
 
     def test_invalid_mac_rejected(self):
         with mock.patch.object(self.app, "adapters", return_value=[{"name": "eth0"}]), \
@@ -184,7 +184,7 @@ class UpdateSetupTest(AppTestBase):
             with self.assertRaises(RuntimeError):
                 self.app.update_setup({"console_mac": "not-a-mac", "restart": False})
         cfg = config_mod.load(self.cfg_path)
-        self.assertEqual(cfg["network"]["console_mac"], "E8-A0-CD-D5-56-9B")
+        self.assertEqual(cfg["network"]["console_mac"], "A0-B1-C2-D3-E4-F5")
 
     def test_unknown_interface_rejected(self):
         with mock.patch.object(self.app, "adapters", return_value=[{"name": "eth0"}]), \
@@ -218,7 +218,7 @@ class UpdateSetupTest(AppTestBase):
              mock.patch.object(self.app, "resolved", return_value=(self._resolved(), [])), \
              mock.patch.object(serve.sup_mod, "Supervisor", return_value=fake_sup), \
              mock.patch.object(serve.time, "sleep"):
-            res = self.app.update_setup({"console_mac": "E8-A0-CD-D5-56-9C"})
+            res = self.app.update_setup({"console_mac": "A0-B1-C2-D3-E4-F7"})
         self.assertTrue(res["restarted"])
         fake_sup.stop.assert_called_once()
         fake_sup.start.assert_called_once()
@@ -232,16 +232,16 @@ class UpdateSetupTest(AppTestBase):
              mock.patch.object(self.app, "resolved", return_value=(self._resolved(), [])), \
              mock.patch.object(serve.sup_mod, "Supervisor", return_value=fake_sup), \
              mock.patch.object(serve.time, "sleep"):
-            res = self.app.update_setup({"console_mac": "E8-A0-CD-D5-56-9C"})
+            res = self.app.update_setup({"console_mac": "A0-B1-C2-D3-E4-F7"})
         self.assertTrue(res["ok"])
         self.assertFalse(res["restarted"])
         self.assertIn("mihomo 没起来", res["restart_error"])
-        self.assertEqual(config_mod.load(self.cfg_path)["network"]["console_mac"], "E8-A0-CD-D5-56-9C")
+        self.assertEqual(config_mod.load(self.cfg_path)["network"]["console_mac"], "A0-B1-C2-D3-E4-F7")
 
 
 class WorkerTest(AppTestBase):
     def test_discover_worker_success(self):
-        found = [{"mac": "e8:a0:cd:d5:56:9b", "ip": "192.168.0.240", "vendor": "Nintendo", "source": "arp"}]
+        found = [{"mac": "a0:b1:c2:d3:e4:f5", "ip": "192.0.2.240", "vendor": "Nintendo", "source": "arp"}]
         self.app._discover = {"running": True, "done": False, "found": [], "error": "",
                               "stage": "arp", "seconds": 5, "started": 0.0}
         with mock.patch.object(self.app, "resolved", return_value=(self._resolved(), [])), \
@@ -255,9 +255,9 @@ class WorkerTest(AppTestBase):
 
     def test_discover_worker_all_devices_saved_and_kept(self):
         found = [
-            {"mac": "e8:a0:cd:d5:56:9b", "ip": "192.168.0.240", "vendor": "Nintendo",
+            {"mac": "a0:b1:c2:d3:e4:f5", "ip": "192.0.2.240", "vendor": "Nintendo",
              "source": "arp", "console": True, "online": True},
-            {"mac": "bc:54:fc:47:94:6f", "ip": "192.168.0.1", "vendor": "",
+            {"mac": "02:00:00:00:00:01", "ip": "192.0.2.1", "vendor": "",
              "source": "arp", "console": False, "online": True},
         ]
         self.app._discover = {"running": True, "done": False, "found": [], "error": "",
@@ -267,7 +267,7 @@ class WorkerTest(AppTestBase):
             self.app._discover_worker(5)
             self.assertTrue(dc.call_args.kwargs["all_devices"])
         st = self.app.discover_state()
-        self.assertEqual([x["mac"] for x in st["found"]], ["e8:a0:cd:d5:56:9b", "bc:54:fc:47:94:6f"])
+        self.assertEqual([x["mac"] for x in st["found"]], ["a0:b1:c2:d3:e4:f5", "02:00:00:00:00:01"])
         self.assertTrue(st["found"][0]["current"])
         self.assertFalse(st["found"][1]["current"])
         self.assertGreater(st["scanned_at"], 0)
@@ -282,21 +282,21 @@ class WorkerTest(AppTestBase):
         self.assertTrue(st2["done"])
         self.assertEqual(len(st2["found"]), 2)
         # 只改主机 MAC：保留设备列表，仅更新 current 标记
-        with self._stack(adapters=[{"name": "eth0", "description": "Realtek", "ip": "192.168.0.106",
-                                    "mac": "10-FF-E0-05-09-72", "gateway": "192.168.0.1", "link_speed": "100 Mbps"}]):
-            self.app.update_setup({"console_mac": "BC-54-FC-47-94-6F", "restart": False})
+        with self._stack(adapters=[{"name": "eth0", "description": "Realtek", "ip": "192.0.2.106",
+                                    "mac": "10-20-30-40-50-60", "gateway": "192.0.2.1", "link_speed": "100 Mbps"}]):
+            self.app.update_setup({"console_mac": "02-00-00-00-00-01", "restart": False})
         st3 = self.app.discover_state()
         self.assertEqual(len(st3["found"]), 2)
         self.assertTrue(st3["found"][1]["current"])
         self.assertFalse(st3["found"][0]["current"])
 
     def test_interface_change_clears_devices(self):
-        self.app._discover["found"] = [{"mac": "e8:a0:cd:d5:56:9b", "ip": "192.168.0.240"}]
+        self.app._discover["found"] = [{"mac": "a0:b1:c2:d3:e4:f5", "ip": "192.0.2.240"}]
         adapters = [
-            {"name": "eth0", "description": "Realtek", "ip": "192.168.0.106",
-             "mac": "10-FF-E0-05-09-72", "gateway": "192.168.0.1", "link_speed": "100 Mbps"},
+            {"name": "eth0", "description": "Realtek", "ip": "192.0.2.106",
+             "mac": "10-20-30-40-50-60", "gateway": "192.0.2.1", "link_speed": "100 Mbps"},
             {"name": "eth1", "description": "USB", "ip": "192.168.1.106",
-             "mac": "10-FF-E0-05-09-73", "gateway": "192.168.1.1", "link_speed": "100 Mbps"},
+             "mac": "10-20-30-40-50-61", "gateway": "192.168.1.1", "link_speed": "100 Mbps"},
         ]
         with self._stack(adapters=adapters):
             self.app.update_setup({"interface": "eth1", "restart": False})
@@ -496,10 +496,10 @@ class ManualModeTest(AppTestBase):
             s = self.app.setup()
         self.assertEqual(s["mode"], "dhcp")
         self.assertEqual(s["network"]["mode"], "dhcp")
-        self.assertEqual(s["network"]["gateway"], "192.168.0.106")
-        self.assertEqual(s["network"]["dns"], "192.168.0.106")
+        self.assertEqual(s["network"]["gateway"], "192.0.2.106")
+        self.assertEqual(s["network"]["dns"], "192.0.2.106")
         self.assertEqual(s["network"]["subnet_mask"], "255.255.255.0")
-        self.assertEqual(s["network"]["console_ip"], "192.168.0.240")
+        self.assertEqual(s["network"]["console_ip"], "192.0.2.240")
         self.assertEqual(s["network"]["dns_upstream"], "223.5.5.5")
 
     def test_manual_setup(self):
@@ -507,8 +507,8 @@ class ManualModeTest(AppTestBase):
             s = self.app.setup()
         self.assertEqual(s["mode"], "manual")
         self.assertEqual(s["network"]["mode"], "manual")
-        self.assertEqual(s["network"]["gateway"], "192.168.0.106")
-        self.assertEqual(s["network"]["dns"], "192.168.0.106")
+        self.assertEqual(s["network"]["gateway"], "192.0.2.106")
+        self.assertEqual(s["network"]["dns"], "192.0.2.106")
         self.assertTrue(s["ready"])
 
     def test_update_mode_offline(self):
@@ -549,7 +549,7 @@ class ManualModeTest(AppTestBase):
         cfg = config_mod.load(self.cfg_path)
         cfg["network"]["console_ip"] = "auto"
         config_mod.save(self.cfg_path, cfg)
-        resolved = self._resolved(console_ip="192.168.0.240", mode="manual")
+        resolved = self._resolved(console_ip="192.0.2.240", mode="manual")
         with mock.patch.object(self.app, "adapters", return_value=[{"name": "eth0"}]), \
              mock.patch.object(self.app, "setup", return_value={}), \
              mock.patch.object(self.app, "_any_running", return_value=False), \
@@ -558,7 +558,7 @@ class ManualModeTest(AppTestBase):
         self.assertTrue(res["changed"])
         cfg = config_mod.load(self.cfg_path)
         self.assertEqual(cfg["network"]["mode"], "manual")
-        self.assertEqual(cfg["network"]["console_ip"], "192.168.0.240")
+        self.assertEqual(cfg["network"]["console_ip"], "192.0.2.240")
 
     def test_mode_switch_uses_fast_dhcp_sync(self):
         fake_sup = mock.MagicMock()
@@ -582,7 +582,7 @@ class ManualModeTest(AppTestBase):
              mock.patch.object(self.app, "resolved", return_value=(self._resolved(), [])), \
              mock.patch.object(serve.sup_mod, "Supervisor", return_value=fake_sup), \
              mock.patch.object(serve.time, "sleep"):
-            res = self.app.update_setup({"console_mac": "E8-A0-CD-D5-56-9C"})
+            res = self.app.update_setup({"console_mac": "A0-B1-C2-D3-E4-F7"})
         self.assertTrue(res["restarted"])
         fake_sup.stop.assert_called_once()
         fake_sup.start.assert_called_once()
@@ -766,12 +766,12 @@ class HostStatusApiTest(AppTestBase):
 
     def test_live_status_counts_online_cached(self):
         self._set_hosts([
-            {"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-            {"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.200"},
+            {"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+            {"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.200"},
         ])
         probe = {
-            "e8:a0:cd:d5:56:9b": {"state": "cached", "ip_now": "192.168.0.240"},
-            "8e:4d:2f:b0:ef:ea": {"state": "online", "ip_now": "192.168.0.200"},
+            "a0:b1:c2:d3:e4:f5": {"state": "cached", "ip_now": "192.0.2.240"},
+            "a0:b1:c2:d3:e4:f6": {"state": "online", "ip_now": "192.0.2.200"},
         }
         with self._stack(), mock.patch.object(serve.netinfo, "probe_hosts", return_value=probe) as ph:
             res = self.app.host_status()
@@ -779,16 +779,16 @@ class HostStatusApiTest(AppTestBase):
         self.assertEqual(res["online"], 1)
         self.assertEqual(res["total"], 2)
         by = {h["mac"]: h for h in res["hosts"]}
-        self.assertEqual(by["8e:4d:2f:b0:ef:ea"]["state"], "online")
-        self.assertTrue(by["8e:4d:2f:b0:ef:ea"]["online"])
-        self.assertEqual(by["e8:a0:cd:d5:56:9b"]["state"], "cached")
-        self.assertTrue(by["e8:a0:cd:d5:56:9b"]["cached"])
-        self.assertEqual(by["e8:a0:cd:d5:56:9b"]["label"], "主机1")
+        self.assertEqual(by["a0:b1:c2:d3:e4:f6"]["state"], "online")
+        self.assertTrue(by["a0:b1:c2:d3:e4:f6"]["online"])
+        self.assertEqual(by["a0:b1:c2:d3:e4:f5"]["state"], "cached")
+        self.assertTrue(by["a0:b1:c2:d3:e4:f5"]["cached"])
+        self.assertEqual(by["a0:b1:c2:d3:e4:f5"]["label"], "主机1")
         self.assertEqual(ph.call_args[0][0], "eth0")
 
     def test_status_cached_one_second_and_force_refresh(self):
-        self._set_hosts([{"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.200"}])
-        probe = {"8e:4d:2f:b0:ef:ea": {"state": "online", "ip_now": "192.168.0.200"}}
+        self._set_hosts([{"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.200"}])
+        probe = {"a0:b1:c2:d3:e4:f6": {"state": "online", "ip_now": "192.0.2.200"}}
         with self._stack(), mock.patch.object(serve.netinfo, "probe_hosts", return_value=probe) as ph:
             r1 = self.app.host_status()
             r2 = self.app.host_status()
@@ -800,10 +800,10 @@ class HostStatusApiTest(AppTestBase):
 
     @staticmethod
     def _probe(state):
-        return {"8e:4d:2f:b0:ef:ea": {"state": state, "ip_now": "192.168.0.200"}}
+        return {"a0:b1:c2:d3:e4:f6": {"state": state, "ip_now": "192.0.2.200"}}
 
     def test_state_change_needs_second_probe_to_confirm(self):
-        self._set_hosts([{"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.200"}])
+        self._set_hosts([{"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.200"}])
         with self._stack(), mock.patch.object(serve.netinfo, "probe_hosts") as ph:
             ph.side_effect = [self._probe("online")]
             r0 = self.app.host_status()
@@ -822,7 +822,7 @@ class HostStatusApiTest(AppTestBase):
             self.assertEqual(r2["online"], 0)
 
     def test_probe_error_is_reported_not_raised(self):
-        self._set_hosts([{"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.200"}])
+        self._set_hosts([{"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.200"}])
         with self._stack(), mock.patch.object(serve.netinfo, "probe_hosts", side_effect=RuntimeError("npcap down")):
             res = self.app.host_status()
         self.assertFalse(res["ok"])
@@ -852,83 +852,83 @@ class HostApiTest(AppTestBase):
 
     def test_setup_lists_hosts_with_labels(self):
         res = self._resolved()
-        res["network"]["hosts"] = [{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                                   {"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.241"}]
+        res["network"]["hosts"] = [{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                                   {"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.241"}]
         with self._stack(resolved=res):
             s = self.app.setup()
         self.assertEqual([h["label"] for h in s["hosts"]], ["主机1", "主机2"])
-        self.assertEqual([h["ip"] for h in s["hosts"]], ["192.168.0.240", "192.168.0.241"])
-        self.assertEqual([h["ip"] for h in s["network"]["hosts"]], ["192.168.0.240", "192.168.0.241"])
-        self.assertEqual(s["console"]["mac"], "E8-A0-CD-D5-56-9B")
+        self.assertEqual([h["ip"] for h in s["hosts"]], ["192.0.2.240", "192.0.2.241"])
+        self.assertEqual([h["ip"] for h in s["network"]["hosts"]], ["192.0.2.240", "192.0.2.241"])
+        self.assertEqual(s["console"]["mac"], "A0-B1-C2-D3-E4-F5")
 
     def test_add_existing_host_is_noop(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
         with self._stack():
-            res = self.app.host_action({"action": "add", "mac": "e8:a0:cd:d5:56:9b"})
+            res = self.app.host_action({"action": "add", "mac": "a0:b1:c2:d3:e4:f5"})
         self.assertTrue(res.get("already"))
         cfg = config_mod.load(self.cfg_path)
         self.assertEqual(len(cfg["network"]["hosts"]), 1)
 
     def test_add_host_allocates_free_ip_and_syncs(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
         fake_sup = mock.MagicMock()
         fake_sup.sync_hosts.return_value = {"stopped": False, "pids": {"mihomo": 1, "relay": 2, "dhcp": 3}}
         with self._stack(), \
              mock.patch.object(self.app, "_any_running", return_value=True), \
              mock.patch.object(serve.sup_mod, "Supervisor", return_value=fake_sup), \
              mock.patch.object(serve.netinfo, "arp_table", return_value=[]), \
-             mock.patch.object(serve.netinfo, "pick_free_ip", return_value="192.168.0.241") as free:
-            res = self.app.host_action({"action": "add", "mac": "8e:4d:2f:b0:ef:ea", "ip": "192.168.0.102"})
-        self.assertEqual(res["added"], {"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.241"})
-        self.assertIn("192.168.0.240", free.call_args.kwargs["exclude"])
+             mock.patch.object(serve.netinfo, "pick_free_ip", return_value="192.0.2.241") as free:
+            res = self.app.host_action({"action": "add", "mac": "a0:b1:c2:d3:e4:f6", "ip": "192.0.2.102"})
+        self.assertEqual(res["added"], {"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.241"})
+        self.assertIn("192.0.2.240", free.call_args.kwargs["exclude"])
         cfg = config_mod.load(self.cfg_path)
-        self.assertEqual([h["ip"] for h in cfg["network"]["hosts"]], ["192.168.0.240", "192.168.0.241"])
-        self.assertEqual(cfg["network"]["console_mac"], "E8-A0-CD-D5-56-9B")
+        self.assertEqual([h["ip"] for h in cfg["network"]["hosts"]], ["192.0.2.240", "192.0.2.241"])
+        self.assertEqual(cfg["network"]["console_mac"], "A0-B1-C2-D3-E4-F5")
         fake_sup.sync_hosts.assert_called_once()
 
     def test_add_host_uses_scanned_reserved_ip(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
         with self._stack(), \
              mock.patch.object(self.app, "_any_running", return_value=False), \
              mock.patch.object(serve.netinfo, "arp_table", return_value=[]), \
              mock.patch.object(serve.netinfo, "pick_free_ip", side_effect=AssertionError("应沿用扫描到的保留段 IP")):
-            res = self.app.host_action({"action": "add", "mac": "8e:4d:2f:b0:ef:ea", "ip": "192.168.0.245"})
-        self.assertEqual(res["added"]["ip"], "192.168.0.245")
+            res = self.app.host_action({"action": "add", "mac": "a0:b1:c2:d3:e4:f6", "ip": "192.0.2.245"})
+        self.assertEqual(res["added"]["ip"], "192.0.2.245")
 
     def test_add_host_rejects_pc_and_router(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
         with self._stack():
             with self.assertRaises(RuntimeError):
-                self.app.host_action({"action": "add", "mac": "10-FF-E0-05-09-72"})
+                self.app.host_action({"action": "add", "mac": "10-20-30-40-50-60"})
             with mock.patch.object(serve.netinfo, "arp_table", return_value=[
-                    {"ip": "192.168.0.1", "mac": "BC-54-FC-47-94-6F", "type": "dynamic"}]):
+                    {"ip": "192.0.2.1", "mac": "02-00-00-00-00-01", "type": "dynamic"}]):
                 with self.assertRaises(RuntimeError):
-                    self.app.host_action({"action": "add", "mac": "BC-54-FC-47-94-6F"})
+                    self.app.host_action({"action": "add", "mac": "02-00-00-00-00-01"})
 
     def test_remove_host_keeps_rest_and_syncs(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                           {"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.241"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                           {"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.241"}])
         fake_sup = mock.MagicMock()
         fake_sup.sync_hosts.return_value = {"stopped": False, "pids": {"mihomo": 1, "relay": 2, "dhcp": 3}}
         with self._stack(), \
              mock.patch.object(self.app, "_any_running", return_value=True), \
              mock.patch.object(serve.sup_mod, "Supervisor", return_value=fake_sup):
-            res = self.app.host_action({"action": "remove", "mac": "E8-A0-CD-D5-56-9B"})
+            res = self.app.host_action({"action": "remove", "mac": "A0-B1-C2-D3-E4-F5"})
         self.assertTrue(res["ok"])
         fake_sup.sync_hosts.assert_called_once()
         cfg = config_mod.load(self.cfg_path)
-        self.assertEqual(cfg["network"]["hosts"], [{"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.241"}])
-        self.assertEqual(cfg["network"]["console_mac"], "8E-4D-2F-B0-EF-EA")
-        self.assertEqual(cfg["network"]["console_ip"], "192.168.0.241")
+        self.assertEqual(cfg["network"]["hosts"], [{"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.241"}])
+        self.assertEqual(cfg["network"]["console_mac"], "A0-B1-C2-D3-E4-F6")
+        self.assertEqual(cfg["network"]["console_ip"], "192.0.2.241")
 
     def test_remove_last_host_stops_all(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
         fake_sup = mock.MagicMock()
         fake_sup.stop.return_value = {"mihomo": 1, "relay": 2, "dhcp": 3}
         with self._stack(), \
              mock.patch.object(self.app, "_any_running", return_value=True), \
              mock.patch.object(serve.sup_mod, "Supervisor", return_value=fake_sup):
-            res = self.app.host_action({"action": "remove", "mac": "E8-A0-CD-D5-56-9B"})
+            res = self.app.host_action({"action": "remove", "mac": "A0-B1-C2-D3-E4-F5"})
         self.assertTrue(res["applied"]["stopped"])
         fake_sup.stop.assert_called_once()
         fake_sup.sync_hosts.assert_not_called()
@@ -938,19 +938,19 @@ class HostApiTest(AppTestBase):
         self.assertEqual(cfg["network"]["console_ip"], "auto")
 
     def test_remove_missing_host_raises(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}])
         with self._stack():
             with self.assertRaises(RuntimeError):
-                self.app.host_action({"action": "remove", "mac": "8E-4D-2F-B0-EF-EA"})
+                self.app.host_action({"action": "remove", "mac": "A0-B1-C2-D3-E4-F6"})
 
     def test_update_setup_console_ip_syncs_first_host(self):
-        self._seed_hosts([{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                           {"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.241"}])
+        self._seed_hosts([{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                           {"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.241"}])
         with self._stack():
-            self.app.update_setup({"console_ip": "192.168.0.248", "restart": False})
+            self.app.update_setup({"console_ip": "192.0.2.248", "restart": False})
         cfg = config_mod.load(self.cfg_path)
-        self.assertEqual(cfg["network"]["console_ip"], "192.168.0.248")
-        self.assertEqual([h["ip"] for h in cfg["network"]["hosts"]], ["192.168.0.248", "192.168.0.241"])
+        self.assertEqual(cfg["network"]["console_ip"], "192.0.2.248")
+        self.assertEqual([h["ip"] for h in cfg["network"]["hosts"]], ["192.0.2.248", "192.0.2.241"])
 
 
 class SubscriptionApiTest(AppTestBase):
@@ -1141,7 +1141,7 @@ class ResolvedCacheTest(AppTestBase):
     """长时间空闲后缓存过期：不能把请求卡在 PowerShell 上（“接口未响应”回归测试）。"""
 
     def test_stale_cache_returns_old_value_and_refreshes_in_background(self):
-        old = self._resolved(console_mac="E8-A0-CD-D5-56-9B")
+        old = self._resolved(console_mac="A0-B1-C2-D3-E4-F5")
         new = self._resolved(console_mac="AA-BB-CC-DD-EE-FF")
         calls = []
         started = threading.Event()
@@ -1160,7 +1160,7 @@ class ResolvedCacheTest(AppTestBase):
             t0 = time.time()
             got, _ = self.app.resolved()
             self.assertLess(time.time() - t0, 0.3)              # 立即返回旧值
-            self.assertEqual(got["network"]["console_mac"], "E8-A0-CD-D5-56-9B")
+            self.assertEqual(got["network"]["console_mac"], "A0-B1-C2-D3-E4-F5")
             self.assertTrue(started.wait(2))                     # 后台刷新已开始
             release.set()
             for _ in range(200):
@@ -1198,7 +1198,7 @@ class ResolvedCacheTest(AppTestBase):
 
     def test_fresh_resolve_waits_for_new_value(self):
         new = self._resolved(console_mac="AA-BB-CC-DD-EE-FF")
-        self.app._cache = (self._resolved(console_mac="E8-A0-CD-D5-56-9B"), [])
+        self.app._cache = (self._resolved(console_mac="A0-B1-C2-D3-E4-F5"), [])
         self.app._cache_ts = 0.0
         with mock.patch.object(serve.config_mod, "resolve", return_value=(new, [])), \
              mock.patch.object(serve.config_mod, "find_mihomo_binary", return_value=self.core_exe):

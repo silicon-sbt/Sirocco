@@ -422,7 +422,7 @@ def main():
     ap.add_argument("--switch-mac", required=True)
     ap.add_argument("--switch-ip", required=True)
     ap.add_argument("--hosts", default="", help="多主机 MAC=IP,...（单主机可不传）")
-    ap.add_argument("--dns-upstream", default="192.168.0.1")
+    ap.add_argument("--dns-upstream", default="192.0.2.1")
     ap.add_argument("--dns-clean", default="1.1.1.1", help="经 SOCKS/节点做 TCP DNS 的干净解析器（空 = 不用，退回直连 UDP）")
     ap.add_argument("--duration", type=int, default=3600)
     ap.add_argument("--log", required=True)

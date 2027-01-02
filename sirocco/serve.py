@@ -1071,7 +1071,7 @@ class App:
         if "console_mac" in body:
             mac = netinfo.mac_dash_norm(body.get("console_mac"))
             if not mac:
-                raise RuntimeError("MAC 格式不对（示例：E8-A0-CD-D5-56-9B）")
+                raise RuntimeError("MAC 格式不对（示例：AA-BB-CC-DD-EE-FF）")
             if cfg["network"].get("console_mac") != mac:
                 cfg["network"]["console_mac"] = mac
                 changed = True

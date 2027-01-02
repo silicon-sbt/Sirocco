@@ -8,9 +8,9 @@ from sirocco import supervisor as sup
 def _cfg(socks="127.0.0.1:17890"):
     return {
         "network": {
-            "interface": "以太网", "pc_ip": "192.168.0.106", "pc_mac": "10-FF-E0-05-09-72",
-            "console_mac": "E8-A0-CD-D5-56-9B", "console_ip": "192.168.0.240",
-            "gateway": "192.168.0.106", "dns": "192.168.0.106",
+            "interface": "以太网", "pc_ip": "192.0.2.106", "pc_mac": "10-20-30-40-50-60",
+            "console_mac": "A0-B1-C2-D3-E4-F5", "console_ip": "192.0.2.240",
+            "gateway": "192.0.2.106", "dns": "192.0.2.106",
             "dns_upstream": "223.5.5.5", "subnet_mask": "255.255.255.0", "lease_seconds": 300,
         },
         "relay": {"socks": socks, "inject_mbps": 24, "mss": 1460},
@@ -34,7 +34,7 @@ class OrphanTest(unittest.TestCase):
         sirocco = os.path.join(root, "sirocco.py")
         other = os.path.join(root, "tools", "other.py")
         lines = [
-            "111|pythonw.exe|C:\\Python312\\pythonw.exe %s --iface 以太网 --pc-ip 192.168.0.106" % relay,
+            "111|pythonw.exe|C:\\Python312\\pythonw.exe %s --iface 以太网 --pc-ip 192.0.2.106" % relay,
             "112|pythonw.exe|C:\\Python312\\pythonw.exe %s --iface 以太网" % dhcp,
             "113|mihomo.exe|%s -d %s" % (mihomo, side),
             r"114|verge-mihomo.exe|C:\Program Files\Clash Verge\verge-mihomo.exe -d C:\Users\Test\AppData\Roaming\verge",
@@ -85,10 +85,10 @@ class RelayCommandTest(unittest.TestCase):
         argv = sup.relay_command(_cfg())
         self.assertIn("gateway_relay5.py", argv[1])
         self.assertEqual(_arg(argv, "--iface"), "以太网")
-        self.assertEqual(_arg(argv, "--pc-mac"), "10-FF-E0-05-09-72")
-        self.assertEqual(_arg(argv, "--pc-ip"), "192.168.0.106")
-        self.assertEqual(_arg(argv, "--switch-mac"), "E8-A0-CD-D5-56-9B")
-        self.assertEqual(_arg(argv, "--switch-ip"), "192.168.0.240")
+        self.assertEqual(_arg(argv, "--pc-mac"), "10-20-30-40-50-60")
+        self.assertEqual(_arg(argv, "--pc-ip"), "192.0.2.106")
+        self.assertEqual(_arg(argv, "--switch-mac"), "A0-B1-C2-D3-E4-F5")
+        self.assertEqual(_arg(argv, "--switch-ip"), "192.0.2.240")
         self.assertEqual(_arg(argv, "--dns-upstream"), "223.5.5.5")
         self.assertEqual(_arg(argv, "--inject-mbps"), "24")
         self.assertEqual(_arg(argv, "--socks"), "127.0.0.1:17890")
@@ -109,27 +109,27 @@ class RacerCommandTest(unittest.TestCase):
         argv = sup.racer_command(_cfg())
         self.assertIn("dhcp_racer_fast.py", argv[1])
         self.assertEqual(_arg(argv, "--iface"), "以太网")
-        self.assertEqual(_arg(argv, "--pc-ip"), "192.168.0.106")
-        self.assertEqual(_arg(argv, "--pc-mac"), "10-FF-E0-05-09-72")
-        self.assertEqual(_arg(argv, "--switch-mac"), "E8-A0-CD-D5-56-9B")
-        self.assertEqual(_arg(argv, "--offer-ip"), "192.168.0.240")
-        self.assertEqual(_arg(argv, "--gateway"), "192.168.0.106")
-        self.assertEqual(_arg(argv, "--dns"), "192.168.0.106")
+        self.assertEqual(_arg(argv, "--pc-ip"), "192.0.2.106")
+        self.assertEqual(_arg(argv, "--pc-mac"), "10-20-30-40-50-60")
+        self.assertEqual(_arg(argv, "--switch-mac"), "A0-B1-C2-D3-E4-F5")
+        self.assertEqual(_arg(argv, "--offer-ip"), "192.0.2.240")
+        self.assertEqual(_arg(argv, "--gateway"), "192.0.2.106")
+        self.assertEqual(_arg(argv, "--dns"), "192.0.2.106")
         self.assertEqual(_arg(argv, "--mask"), "255.255.255.0")
         self.assertEqual(_arg(argv, "--lease"), "300")
         self.assertEqual(_arg(argv, "--log"), os.path.join(ROOT, "logs", "dhcp.log"))
 
     def test_mac_dash(self):
-        self.assertEqual(sup.mac_dash("e8:a0:cd:d5:56:9b"), "E8-A0-CD-D5-56-9B")
-        self.assertEqual(sup.mac_dash("E8-A0-CD-D5-56-9B"), "E8-A0-CD-D5-56-9B")
+        self.assertEqual(sup.mac_dash("a0:b1:c2:d3:e4:f5"), "A0-B1-C2-D3-E4-F5")
+        self.assertEqual(sup.mac_dash("A0-B1-C2-D3-E4-F5"), "A0-B1-C2-D3-E4-F5")
 
 
 class MultiHostCommandTest(unittest.TestCase):
     def _cfg2(self):
         cfg = _cfg()
         cfg["network"]["hosts"] = [
-            {"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-            {"mac": "8e-4d-2f-b0-ef-ea", "ip": "192.168.0.241"},
+            {"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+            {"mac": "a0-b1-c2-d3-e4-f6", "ip": "192.0.2.241"},
         ]
         return cfg
 
@@ -137,15 +137,15 @@ class MultiHostCommandTest(unittest.TestCase):
         argv = sup.relay_command(self._cfg2())
         self.assertIn("--hosts", argv)
         h = _arg(argv, "--hosts")
-        self.assertEqual(h, "E8-A0-CD-D5-56-9B=192.168.0.240,8E-4D-2F-B0-EF-EA=192.168.0.241")
-        self.assertEqual(_arg(argv, "--switch-mac"), "E8-A0-CD-D5-56-9B")
-        self.assertEqual(_arg(argv, "--switch-ip"), "192.168.0.240")
+        self.assertEqual(h, "A0-B1-C2-D3-E4-F5=192.0.2.240,A0-B1-C2-D3-E4-F6=192.0.2.241")
+        self.assertEqual(_arg(argv, "--switch-mac"), "A0-B1-C2-D3-E4-F5")
+        self.assertEqual(_arg(argv, "--switch-ip"), "192.0.2.240")
 
     def test_racer_multi_hosts_arg(self):
         argv = sup.racer_command(self._cfg2())
         self.assertIn("--hosts", argv)
-        self.assertEqual(_arg(argv, "--hosts"), "E8-A0-CD-D5-56-9B=192.168.0.240,8E-4D-2F-B0-EF-EA=192.168.0.241")
-        self.assertEqual(_arg(argv, "--offer-ip"), "192.168.0.240")
+        self.assertEqual(_arg(argv, "--hosts"), "A0-B1-C2-D3-E4-F5=192.0.2.240,A0-B1-C2-D3-E4-F6=192.0.2.241")
+        self.assertEqual(_arg(argv, "--offer-ip"), "192.0.2.240")
 
     def test_single_host_keeps_legacy_args_only(self):
         self.assertNotIn("--hosts", sup.relay_command(_cfg()))
@@ -200,8 +200,8 @@ class SyncHostsTest(unittest.TestCase):
     def test_restarts_relay_and_dhcp_only(self):
         import tempfile
         from unittest import mock
-        hosts = [{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"},
-                 {"mac": "8E-4D-2F-B0-EF-EA", "ip": "192.168.0.241"}]
+        hosts = [{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"},
+                 {"mac": "A0-B1-C2-D3-E4-F6", "ip": "192.0.2.241"}]
         with tempfile.TemporaryDirectory() as tmp:
             s = self._sup(tmp, hosts)
             child1 = mock.MagicMock(pid=801)
@@ -233,7 +233,7 @@ class SyncHostsTest(unittest.TestCase):
     def test_not_running_is_noop(self):
         import tempfile
         from unittest import mock
-        hosts = [{"mac": "E8-A0-CD-D5-56-9B", "ip": "192.168.0.240"}]
+        hosts = [{"mac": "A0-B1-C2-D3-E4-F5", "ip": "192.0.2.240"}]
         with tempfile.TemporaryDirectory() as tmp:
             s = self._sup(tmp, hosts)
             with mock.patch.object(s, "running_pids", return_value={}), \

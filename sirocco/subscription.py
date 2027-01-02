@@ -187,7 +187,7 @@ def _name_from_headers(headers, fallback=""):
 
 
 def _refresh_name(item, headers):
-    """刷新时更新名称：保留用户/Verge 自定义名（如「1111」），只在当前名是空的或等于域名时采用订阅头里的名称。"""
+    """刷新时更新名称：保留用户/Verge 自定义名（如「我的订阅」），只在当前名是空的或等于域名时采用订阅头里的名称。"""
     hname = _name_from_headers(headers, "")
     if not hname:
         return

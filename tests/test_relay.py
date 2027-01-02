@@ -21,9 +21,9 @@ def _recv_n(conn, n):
 
 class HostsParseTest(unittest.TestCase):
     def test_parse_hosts_multi_and_legacy(self):
-        hosts = relay.parse_hosts("E8-A0-CD-D5-56-9B=192.168.0.240, 8e-4d-2f-b0-ef-ea=192.168.0.241", "", "")
-        self.assertEqual(hosts, [("e8:a0:cd:d5:56:9b", "192.168.0.240"), ("8e:4d:2f:b0:ef:ea", "192.168.0.241")])
-        self.assertEqual(relay.parse_hosts("", "E8-A0-CD-D5-56-9B", "192.168.0.240"), [("e8:a0:cd:d5:56:9b", "192.168.0.240")])
+        hosts = relay.parse_hosts("A0-B1-C2-D3-E4-F5=192.0.2.240, a0-b1-c2-d3-e4-f6=192.0.2.241", "", "")
+        self.assertEqual(hosts, [("a0:b1:c2:d3:e4:f5", "192.0.2.240"), ("a0:b1:c2:d3:e4:f6", "192.0.2.241")])
+        self.assertEqual(relay.parse_hosts("", "A0-B1-C2-D3-E4-F5", "192.0.2.240"), [("a0:b1:c2:d3:e4:f5", "192.0.2.240")])
 
 
 class SocksUdpCodecTest(unittest.TestCase):
@@ -83,7 +83,7 @@ class PacerTest(unittest.TestCase):
 
 class ConnInitTest(unittest.TestCase):
     def test_initial_state(self):
-        c = relay.Conn("192.168.0.240", 50000, "1.2.3.4", 443, 1000, 2000, 65535, 0)
+        c = relay.Conn("192.0.2.240", 50000, "1.2.3.4", 443, 1000, 2000, 65535, 0)
         self.assertEqual(c.cwnd, relay.INIT_CWND)
         self.assertEqual(c.rto, 1.0)
         self.assertEqual(c.ssthresh, relay.INIT_SSTHRESH)
@@ -97,7 +97,7 @@ class ConnInitTest(unittest.TestCase):
         self.assertEqual(c.wnd, relay.MIN_WND)
 
     def test_udp_flow_defaults(self):
-        f = relay.UdpFlow(("192.168.0.240", 50000))
+        f = relay.UdpFlow(("192.0.2.240", 50000))
         try:
             self.assertEqual(f.mode, "direct")
             self.assertEqual(f.alias, {})
@@ -205,27 +205,27 @@ class SocksConnectTest(unittest.TestCase):
 
 class HostMapTest(unittest.TestCase):
     def setUp(self):
-        self.map = {"192.168.0.240": "e8:a0:cd:d5:56:9b", "192.168.0.200": "8e:4d:2f:b0:ef:ea"}
-        self.macs = ["e8:a0:cd:d5:56:9b", "8e:4d:2f:b0:ef:ea"]
+        self.map = {"192.0.2.240": "a0:b1:c2:d3:e4:f5", "192.0.2.200": "a0:b1:c2:d3:e4:f6"}
+        self.macs = ["a0:b1:c2:d3:e4:f5", "a0:b1:c2:d3:e4:f6"]
 
     def test_learns_old_phone_ip(self):
         # 手机还拿着路由器旧 IP .102：按真实源 IP 学 MAC，回包才不会被错发给第一台主机
-        self.assertTrue(relay.learn_host_mapping(self.map, self.macs, "192.168.0.102", "8e:4d:2f:b0:ef:ea"))
-        self.assertEqual(self.map["192.168.0.102"], "8e:4d:2f:b0:ef:ea")
-        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "192.168.0.102", "8e:4d:2f:b0:ef:ea"))
+        self.assertTrue(relay.learn_host_mapping(self.map, self.macs, "192.0.2.102", "a0:b1:c2:d3:e4:f6"))
+        self.assertEqual(self.map["192.0.2.102"], "a0:b1:c2:d3:e4:f6")
+        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "192.0.2.102", "a0:b1:c2:d3:e4:f6"))
 
     def test_ignores_non_host_mac(self):
-        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "192.168.0.102", "aa:bb:cc:dd:ee:ff"))
-        self.assertNotIn("192.168.0.102", self.map)
+        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "192.0.2.102", "aa:bb:cc:dd:ee:ff"))
+        self.assertNotIn("192.0.2.102", self.map)
 
     def test_remaps_ip_to_new_mac(self):
-        self.assertTrue(relay.learn_host_mapping(self.map, self.macs, "192.168.0.240", "8e:4d:2f:b0:ef:ea"))
-        self.assertEqual(self.map["192.168.0.240"], "8e:4d:2f:b0:ef:ea")
+        self.assertTrue(relay.learn_host_mapping(self.map, self.macs, "192.0.2.240", "a0:b1:c2:d3:e4:f6"))
+        self.assertEqual(self.map["192.0.2.240"], "a0:b1:c2:d3:e4:f6")
 
     def test_ignores_dhcp_zero_source(self):
         # 手机 DHCP REQUEST 的源 IP 是 0.0.0.0；不能学进 ip_to_mac，否则会污染映射
-        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "0.0.0.0", "8e:4d:2f:b0:ef:ea"))
-        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "255.255.255.255", "8e:4d:2f:b0:ef:ea"))
+        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "0.0.0.0", "a0:b1:c2:d3:e4:f6"))
+        self.assertFalse(relay.learn_host_mapping(self.map, self.macs, "255.255.255.255", "a0:b1:c2:d3:e4:f6"))
         self.assertNotIn("0.0.0.0", self.map)
 
     def test_dhcp_ports_skipped(self):
