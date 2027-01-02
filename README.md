@@ -52,6 +52,10 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/silicon-sbt/Sirocco/releases/latest/download/Sirocco-Setup.exe"><img src="https://img.shields.io/badge/%E2%AC%87%20%E4%B8%80%E9%94%AE%E4%B8%8B%E8%BD%BD-Sirocco--Setup.exe-2ea043?style=for-the-badge" alt="一键下载" /></a>
   <a href="https://silicon-sbt.github.io/Sirocco/"><img src="https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD%E9%A1%B5-silicon--sbt.github.io%2FSirocco-3b82f6?style=for-the-badge" alt="下载页" /></a>
 </p>
