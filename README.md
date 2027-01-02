@@ -297,7 +297,8 @@ docs/           架构、依赖、下载页、界面截图
 
 ## 贡献与反馈
 
-- Bug / 功能建议：[Issues](https://github.com/silicon-sbt/Sirocco/issues)
+- Bug / 功能建议：[Issues](https://github.com/silicon-sbt/Sirocco/issues/new/choose)（已配 Bug / 功能模板）
+- 参与贡献：[CONTRIBUTING.md](CONTRIBUTING.md)（开发环境 / 测试 / PR 约定）；安全问题请按 [SECURITY.md](SECURITY.md) **私下报告**，不要发公开 issue
 - PR 欢迎；改动前建议先开 issue 对齐，提交前跑 `python -m unittest discover -s tests`，架构见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 界面改动请在浅色 / 深色 + WebView2 环境都看一眼（圆角兜底、弹窗、菜单有专门的踩坑说明在 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）
 - 仓库：<https://github.com/silicon-sbt/Sirocco> · 发布包：[Releases](https://github.com/silicon-sbt/Sirocco/releases) · 下载页：<https://silicon-sbt.github.io/Sirocco/>

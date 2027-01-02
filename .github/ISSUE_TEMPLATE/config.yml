@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 常见问题（README）
+    url: https://github.com/silicon-sbt/Sirocco#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98
+    about: 主机连不上 / 2110-3131 / Npcap 缺失 / 主机离线——先在常见问题里找答案
+  - name: 🏗 架构与数据面文档
+    url: https://github.com/silicon-sbt/Sirocco/blob/main/docs/ARCHITECTURE.md
+    about: 拓扑、端口、组件职责、冲突检测与实测数据
+  - name: 📦 下载与更新日志
+    url: https://github.com/silicon-sbt/Sirocco/releases
+    about: 最新版本、校验和与每个版本的改动
+  - name: 🛡 安全漏洞（私下报告）
+    url: https://github.com/silicon-sbt/Sirocco/blob/main/SECURITY.md
+    about: 不要公开披露；按 SECURITY.md 私密报告

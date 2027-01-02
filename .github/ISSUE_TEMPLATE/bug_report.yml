@@ -1,0 +1,111 @@
+name: 🐞 Bug 报告
+description: 程序报错、界面异常、主机连不上 / 没网速、代理没生效等
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认：
+        - 已读 [常见问题](https://github.com/silicon-sbt/Sirocco#%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)，并搜过已有 issue；
+        - 已把 **MAC 地址、内网 IP、订阅地址、节点密码** 等敏感信息替换掉。
+
+        安全漏洞请按 [SECURITY.md](https://github.com/silicon-sbt/Sirocco/blob/main/SECURITY.md) 私下报告，不要发在这里。
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 现象 + 期望结果；有报错就贴报错原文（截屏也可以）。
+      placeholder: 启动任务后主机连不上，Switch 报 2110-3131……
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 连接方式：自动 DHCP 抢答 / 手动 IP
+        2. 点「启动任务」
+        3. 主机（Switch）重连 WiFi
+        4. ……
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 连接方式
+      options:
+        - 自动 · DHCP 抢答
+        - 手动 IP
+        - 不确定
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sirocco 版本
+      description: 设置页 / 页面底部显示；请填确切版本号，不要写「最新版」
+      placeholder: 0.2.7
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本
+      placeholder: Windows 11 23H2 / Windows 10 22H2
+    validations:
+      required: true
+  - type: input
+    id: stack
+    attributes:
+      label: Npcap / WebView2 版本
+      description: Npcap 在安装记录或控制面板里看；WebView2 可在 Edge 设置里看
+      placeholder: Npcap 1.8 · WebView2 131
+    validations:
+      required: false
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: 节点类型
+      options:
+        - Hysteria2
+        - VMess
+        - anytls
+        - Trojan / VLESS / 其他
+        - 不知道
+    validations:
+      required: false
+  - type: input
+    id: console
+    attributes:
+      label: 主机型号
+      placeholder: Switch Lite / Switch OLED / PS5 / Xbox / 手机
+    validations:
+      required: false
+  - type: dropdown
+    id: net
+    attributes:
+      label: 网络环境
+      options:
+        - 有线网卡（PC 接有线，主机连 WiFi）
+        - PC 也连 WiFi
+        - 不确定
+        - 其他
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图
+      description: 日志在安装目录 logs\ 下（便携版在程序目录 logs\）。请**先删掉 MAC、内网 IP、订阅地址、节点密码**再贴。
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索过已有 issue，且读过常见问题
+          required: true
+        - label: 已脱敏（MAC / 内网 IP / 订阅 / 凭据）
+          required: true

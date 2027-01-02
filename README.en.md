@@ -282,7 +282,8 @@ docs/           architecture, dependencies, download page, screenshots
 
 ## Contributing
 
-- Bugs / feature requests: [Issues](https://github.com/silicon-sbt/Sirocco/issues)
+- Bugs / feature requests: [Issues](https://github.com/silicon-sbt/Sirocco/issues/new/choose) (bug / feature templates)
+- Contributing guide: [CONTRIBUTING.md](CONTRIBUTING.md) (dev setup / tests / PR conventions); report security issues privately as described in [SECURITY.md](SECURITY.md), not in public issues
 - PRs are welcome; open an issue first to align, and run `python -m unittest discover -s tests` before submitting; see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture
 - For UI changes, check both light / dark themes and WebView2 (rounded-corner fallback, dialogs and menus have dedicated notes in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md))
 - Repo: <https://github.com/silicon-sbt/Sirocco> · Releases: [Releases](https://github.com/silicon-sbt/Sirocco/releases) · Download page: <https://silicon-sbt.github.io/Sirocco/>
